@@ -1,0 +1,87 @@
+// The words of the specification, and that its check finds what is wrong with an implementation. That the vectors say what
+// the specification does is held by an implementation of its own (luban-os/oferry) and by tools/vectors.py.
+import std;
+import openferry;
+import openferry.conformance;
+import openferry.vectors;
+import mcpplibs.mtest;
+
+using namespace mcpplibs::mtest;
+using namespace openferry::conformance;
+
+namespace {
+
+// One that knows the answers, in the order they are asked for; `wrong` names the one it gets wrong.
+struct Knows final : Implementation {
+    std::string_view wrong;
+    std::size_t      at { 0 };
+
+    std::string_view next() {
+        const auto& v = openferry::vectors[at++];
+        return v.id == wrong ? std::string_view{"something else"} : v.expected;
+    }
+    static std::vector<std::string> parts(std::string_view text, char between) {
+        std::vector<std::string> out;
+        for (const auto part : text | std::views::split(between))
+            if (!part.empty()) out.emplace_back(std::string_view{part});
+        return out;
+    }
+    static openferry::Fault fault(std::string_view word) { return static_cast<openferry::Fault>(std::ranges::find(openferry::faults, word) - std::begin(openferry::faults)); }
+    Result<std::string> told() {
+        const auto text = next();
+        if (text.starts_with('!')) return std::unexpected(fault(text.substr(1)));
+        return std::string{text};
+    }
+
+    Result<std::string> letter(std::string_view, std::int64_t) override { return told(); }
+    Result<std::string> path(std::string_view, std::string_view, std::int64_t) override { return told(); }
+    Result<Reach> card(std::string_view, std::int64_t) override {
+        const auto text = next();
+        if (text.starts_with('!')) return std::unexpected(fault(text.substr(1)));
+        const auto one = text.find('|'), two = text.rfind('|');
+        if (one == text.npos) return Reach{std::string{text}, {}, {}};
+        return Reach{std::string{text.substr(0, one)}, parts(text.substr(one + 1, two - one - 1), ' '), parts(text.substr(two + 1), ' ')};
+    }
+    Names way(const Way&) override { return parts(next(), ' '); }
+    Names forgets(std::span<const Known>, std::size_t) override { return parts(next(), ' '); }
+    std::string says(std::span<const unsigned char, 32>, std::uint16_t, std::span<const unsigned char, 8>) override {
+        const auto  text = next();
+        std::string out;
+        for (std::size_t i = 0; i + 1 < text.size(); i += 2) {
+            unsigned value = 0;
+            std::from_chars(text.data() + i, text.data() + i + 2, value, 16);
+            out += static_cast<char>(value);
+        }
+        return out;
+    }
+    std::optional<std::uint16_t> hears(std::span<const unsigned char, 32>, std::string_view) override {
+        const auto    text = next();
+        std::uint16_t port = 0;
+        std::from_chars(text.data(), text.data() + text.size(), port);
+        return port == 0 ? std::nullopt : std::optional{port};
+    }
+};
+
+}  // namespace
+
+UTest Openferry__AWordIsReadAsItIsWritten{"Openferry.AWordIsReadAsItIsWritten", [] {
+    for (const auto word : openferry::fors) expect(eq(openferry::name_of(openferry::path_for(word).value()), word));
+    expect(!openferry::path_for("tunnel"));
+    expect(eq(openferry::name_of(openferry::TakesFor::related), std::string_view{"related"}));
+}};
+
+UTest Openferry__TheCheckHoldsWhatItSays{"Openferry.TheCheckHoldsWhatItSays", [] {
+    Knows      knows;
+    const auto all = check(knows);
+    expect(all.ok()) << (all.failed.empty() ? "" : all.failed.front());
+    expect(eq(all.held, static_cast<int>(std::size(openferry::vectors))));
+}};
+
+UTest Openferry__TheCheckFindsWhatIsWrong{"Openferry.TheCheckFindsWhatIsWrong", [] {
+    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411"}) {
+        Knows knows;
+        knows.wrong = id;
+        const auto report = check(knows);
+        expect(eq(report.failed.size(), 1u) && report.failed.front().starts_with(id)) << id;
+    }
+}};
