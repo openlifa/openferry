@@ -39,7 +39,7 @@ constexpr std::optional<For> path_for(std::string_view word) {
 
 // Why a node does not do what it was asked over a path (§5.5, §6, §7.1).
 namespace no {
-inline constexpr std::string_view unknown = "unknown", nobody = "nobody", full = "full", size = "size", ended = "ended", key = "key", away = "away";
+inline constexpr std::string_view unknown = "unknown", nobody = "nobody", full = "full", size = "size", ended = "ended", key = "key", away = "away", clock = "clock";
 }
 
 inline constexpr milliseconds alive = std::chrono::seconds{60}, gone = std::chrono::seconds{180};    // one that waits (§6.4)

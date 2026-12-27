@@ -95,7 +95,9 @@ statement of kind `path` from it whose body is `{"static": …}`, the Noise stat
 more than two clocks are apart (openself §4.2), and that `static` is the key the handshake proved: whoever once had a
 statement signed for a time to come would be that node then. Who opened the path does so before it sends the third message,
 and closes where the name is not one it meant to reach: it has not told who it is then. A static key is made for each start
-of a node and kept nowhere.
+of a node and kept nowhere. Where the proof is good but for the time, whoever was asked for a path answers the first line
+(§5.5), whatever it says, with `{"no": "clock", "now": <its time>}` and closes: so the other learns by how much the two
+clocks are apart, which neither would be told otherwise.
 
 5.4 What follows are Noise transport messages, each preceded by its length likewise. Their payloads joined are the stream.
 
