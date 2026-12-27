@@ -49,7 +49,10 @@ passes over a `by` it does not know: that is how another way of reaching somebod
 3.1 The `seal` key SHOULD be another every few days; the one before is kept until the letters that were sealed with it have
 ended, and then destroyed. The last one of a subject that is away for long stays until there is another.
 
-3.2 Before a letter is written the newest card is asked for, of the inbox (§6.3): the one at hand may lie beside a work since
+3.2 Whoever gives a card gives with it those of the nodes its `inbox` names, where it has them: a text of openself with the
+card first. Without them its reader would know who takes the letters and not where that one is.
+
+3.3 Before a letter is written the newest card is asked for, of the inbox (§6.3): the one at hand may lie beside a work since
 last year. Where nobody answers, a card whose `seal` has ended is of use to find the inbox only.
 
 ## 4. Letters
@@ -68,7 +71,7 @@ Its *digest* is SHA-256 of the bytes. Whoever carries it sees these members and 
 that inside.
 
 4.2 The bytes are a sealed box of libsodium (`crypto_box_seal`: an ephemeral X25519 key, XSalsa20-Poly1305) of a text of
-openself: the card of who writes, and then what they say. Who opens one checks each statement; what is not good, or not to
+openself: the card of who writes (§3.2), and then what they say. Who opens one checks each statement; what is not good, or not to
 the subject the letter was to, is dropped.
 
 4.3 Letters are small. What goes with a statement (`parts`, openself §3.3) is fetched by its digest over a path (§6.5).
@@ -86,7 +89,8 @@ statement of kind `path` from it whose body is `{"static": …}`, the Noise stat
 `until` at most a day later.
 
 5.3 Each side MUST check that the statement is good by the key line in the card, and that `static` is the key the
-handshake proved; and it closes where the name is not the one it meant to reach. A static key is made for each start of a
+handshake proved. Who opened the path does so before it sends the third message, and closes where the name is not one it
+meant to reach: it has not told who it is then. A static key is made for each start of a
 node and kept nowhere.
 
 5.4 What follows are Noise transport messages, each preceded by its length likewise. Their payloads joined are the stream.
@@ -103,13 +107,14 @@ After `{"for": "letters"}` the side that opened it asks, each question a line, a
 takes no letters for that name), `full` (§8.4), `size`, `ended`, `key` (it was sealed with one that is no more, and `card`
 is the newest).
 
-6.2 `{"take": <name>, "by": <statement>}`: the statement, of kind `takes`, is of that name, to the node that is asked, and its
-`body` has `node`, the name of the one that asks. `{"letters": n}` followed by n letters; those whose digests the next
-question names, `{"drop": [digests]}`, are gone after it.
+6.2 `{"take": <name>, "by": <text>}`: the text of openself is the card of that name and a statement of kind `takes` from it, to
+the node that is asked, whose `body` has `node`, the name of the one that asks. `{"letters": n}` followed by n letters, those
+that came first and at most 64; those whose digests the next question names, `{"drop": [digests]}`, are gone after it, and
+`{"ok": true}` says so.
 
-6.3 `{"card": <name>, "turns": n}`: the newest card it has of that name, `{"card": <text>}`, or `{"no": "unknown"}`. A node
+6.3 `{"card": <name>, "turns": n}`: the newest card it has of that name, `{"card": <text>}` (§3.2), or `{"no": "unknown"}`. A node
 answers for a subject it takes letters for; for others where their card has `introduce` (§8.3). `turns`, at most 2, is how
-often the question may be passed on.
+often the question may be passed on. A node passes on a bounded number of them for each that asks.
 
 6.4 `{"for": "wait"}`: whoever opened it is told as soon as there is something: `{"letter": <name>}`, or `{"relayed": <id>}`
 (§7). A node behind a router keeps one such path to each of its inboxes. Either side sends an empty line at least
