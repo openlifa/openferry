@@ -119,7 +119,8 @@ After `{"for": "letters"}` the side that opened it asks, each question a line, a
 
 6.1 `{"put": <letter's line as an object>}` followed by the letter's bytes. `{"took": true}`; or `{"no": …}`: `nobody` (it
 takes no letters for that name), `full` (§8.4), `size`, `ended`, `key` (it was sealed with one that is no more, and `card`
-is the newest).
+is the newest). Whoever hears `took` forgets the letter: a node says so of what it still has after its power was gone, and
+asks for letters to be dropped (§6.2) when what they said is kept so.
 
 6.2 `{"take": <name>, "by": <text>}`: the text of openself is the card of that name and a statement of kind `takes` from it, to
 the node that is asked, whose `body` has `node`, the name of the one that asks. `{"letters": n}` followed by n letters, those
