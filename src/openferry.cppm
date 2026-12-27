@@ -65,7 +65,7 @@ enum class Fault : std::uint8_t {
     late,         // its `until` is later than it may be
     size,         // it states more bytes than a letter has
     closed,       // a card without `seal`: nobody writes to its subject (§3)
-    other         // it proves another key than the one the handshake did (§5.3)
+    other         // it proves another key than the one the handshake did (§5.3), or was said for something else (§5.6)
 };
 inline constexpr std::string_view faults[] = {"malformed", "version", "ended", "late", "size", "closed", "other"};
 constexpr std::string_view name_of(Fault f) { return faults[std::to_underlying(f)]; }

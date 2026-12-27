@@ -106,6 +106,7 @@ def vectors():
     path('without-end', '!malformed', until=None)
     path('another-kind', '!malformed', kind='takes')
     path('without-static', '!malformed', body={})
+    path('for-the-bus-inside-of-one', '!other', body={'static': name('static'), 'for': 'bus'})
     path('static-that-is-none', '!malformed', body={'static': 'abc'})
 
     chance = random.Random(20261227)

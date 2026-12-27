@@ -99,6 +99,12 @@ node and kept nowhere.
 `{"no": <why>}`. `for` is `letters`, `wait`, `relay`, `relayed`, `content` or `bus`; another is answered `{"no": "unknown"}`.
 Where a better path can be had, what comes next goes over it, and what is under way ends where it began.
 
+5.6 What follows `{"for": "bus"}` is openbus, by which one node uses what another offers it. That is for a program that is
+trusted with more than whoever reads letters (§12). So the stream after the answer is opened by a handshake of its own
+(§5.2), between the two programs that speak openbus, and is openbus from then on. The `body` of the two statements there has
+`for`: `"bus"` as well. A statement that has it proves nothing in a path as such, and one that does not proves nothing
+here: `other`. Whoever signs for a node signs one with `for` only for the program that is meant.
+
 ## 6. Letters over a path
 
 After `{"for": "letters"}` the side that opened it asks, each question a line, and the other answers each with a line.
