@@ -55,6 +55,9 @@ card first. Without them its reader would know who takes the letters and not whe
 3.3 Before a letter is written the newest card is asked for, of the inbox (§6.3): the one at hand may lie beside a work since
 last year. Where nobody answers, a card whose `seal` has ended is of use to find the inbox only.
 
+3.4 An address that only a link or a private network has is tried by everybody else in vain. A node whose `at` are all of
+that kind names an `inbox` as well, as one without any does.
+
 ## 4. Letters
 
 4.1 A **letter** is one line, a JSON object ended by a line feed, and the bytes it states:
@@ -106,6 +109,10 @@ trusted with more than whoever reads letters (§12). So the stream after the ans
 `for`: `"bus"` as well. A statement that has it proves nothing in a path as such, and one that does not proves nothing
 here: `other`. Whoever signs for a node signs one with `for` only for the program that is meant.
 
+5.7 A node may be reached in several ways: at each of its addresses, and through each node that both reach. One that does not
+answer says nothing for long. So the next SHOULD be begun a moment after the one before it (a quarter of a second), and the
+first whose handshake proves the name is the one that is used; one that did not answer lately comes after the others.
+
 ## 6. Letters over a path
 
 After `{"for": "letters"}` the side that opened it asks, each question a line, and the other answers each with a line.
@@ -117,7 +124,9 @@ is the newest).
 6.2 `{"take": <name>, "by": <text>}`: the text of openself is the card of that name and a statement of kind `takes` from it, to
 the node that is asked, whose `body` has `node`, the name of the one that asks. `{"letters": n}` followed by n letters, those
 that came first and at most 64; those whose digests the next question names, `{"drop": [digests]}`, are gone after it, and
-`{"ok": true}` says so.
+`{"ok": true}` says so. A node that takes letters for a node takes them for each subject that says so of that one: to know a
+node is to know whom it answers for. So a node asks this for each of its own when it begins to wait (§6.4), and for one that is
+new as soon as there is one.
 
 6.3 `{"card": <name>, "turns": n}`: the newest card it has of that name, `{"card": <text>}` (§3.2), or `{"no": "unknown"}`. A node
 answers for a subject it takes letters for; for others where their card has `introduce` (§8.3). `turns`, at most 2, is how
@@ -149,9 +158,10 @@ they send, and nothing else.
 part in, came with a letter, was given by another who knows them, or by a person. There is no list of all, no node that
 has one, and no node everybody begins with: whoever answers first is where one begins.
 
-8.2 It keeps so many cards (1,000 where nothing else is said) and forgets one with which nothing passed for more than 90
-days in which the node itself was there; where there are too many still, those that were silent longest. It never forgets
-one of its domain, one it is told to keep, or one with a matter that is not over. Forgetting takes nothing else away.
+8.2 It keeps so many cards and forgets one with which nothing passed for so long, of the time in which the node itself was
+there: 1,000 and 90 days where nothing else is said. Where there are too many still, those that were silent longest go. It
+never forgets one of its domain, one it is told to keep, or one with a matter that is not over. Forgetting takes nothing else
+away.
 
 8.3 It answers for the one name it is asked for and never says whom it knows. It answers `unknown` for one whose card has
 no `introduce`, as for one it does not know: the two are not told apart.
@@ -174,14 +184,20 @@ on from there. None is tried twice, and none is the one that asks. At most two n
 ## 10. Finding one's own on a link
 
 10.1 A node MAY say that it is there, by a datagram to the IPv4 broadcast address, port 7412, of 48 bytes: `OFY1`; two bytes
-of the port it listens at, the higher first; two zero bytes; 8 random bytes; and the 32 bytes of HMAC-SHA256 with the
-domain's `secret` over the first 16.
+of the port it listens at, the higher first, 0 where nobody can come to it; a byte that is 1 where it *asks*, else 0; a zero
+byte; 8 random bytes; and the 32 bytes of HMAC-SHA256 with the domain's `secret` over the first 16.
 
-10.2 Whoever has the secret recomputes it and opens a path to the sender's address at that port, whose handshake proves the
-rest. To anybody else it is 48 bytes without a name, and two of them are not told to be of one node or of one domain.
+10.2 Whoever has the secret recomputes it, opens a path to the sender's address at that port, whose handshake proves the
+rest, and, where it asks, says that it is there as well, without asking. To anybody else it is 48 bytes without a name, and two
+of them are not told to be of one node or of one domain.
 
-10.3 It says so when it starts, when its addresses changed, and at most once a minute. Where a system lets no program send
-to all, this alone is missing.
+10.3 It asks when it starts, and when one of its own is not where it was; it says so without asking once a minute; and neither
+more often than once a second. Where a system lets no program send to all, this alone is missing.
+
+10.4 A node whose person said whose it is has no secret before the owner's statement of their nodes (§2.3) came to it, for
+which it has to be found. It asks with 32 random bytes in place of the last 32. One of a domain of which a node was not found
+yet says that it is there where somebody asks whom it cannot tell; and the first opens a path to whoever says so, for at most
+ten in a minute, and goes on only where the name that is proved is of a node whose card its person had with the owner's.
 
 ## 11. Conformance
 

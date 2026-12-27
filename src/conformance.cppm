@@ -41,9 +41,9 @@ public:
     virtual Names way(const Way& of) = 0;
     // Those a node forgets that keeps `most`.
     virtual Names forgets(std::span<const Known> known, std::size_t most) = 0;
-    // What a node says to all of a link, and the port one hears of it (§10); nothing: it is none of the domain's.
-    virtual std::string says(std::span<const unsigned char, 32> secret, std::uint16_t port, std::span<const unsigned char, 8> random) = 0;
-    virtual std::optional<std::uint16_t> hears(std::span<const unsigned char, 32> secret, std::string_view datagram) = 0;
+    // What a node says to all of a link, and what one hears of it (§10); nothing: it is none of the domain's.
+    virtual std::string says(std::span<const unsigned char, 32> secret, LinkSaid what, std::span<const unsigned char, 8> random) = 0;
+    virtual std::optional<LinkSaid> hears(std::span<const unsigned char, 32> secret, std::string_view datagram) = 0;
 };
 
 struct Report {
@@ -126,9 +126,10 @@ std::string answer(Implementation& it, const Vector& v) {
         std::ranges::sort(gone);
         return joined(gone);
     }
-    if (v.what == "says") return hex_of(it.says(bytes<32>(v.key), static_cast<std::uint16_t>(v.now), bytes<8>(v.text)));
-    const auto port = it.hears(bytes<32>(v.key), bytes_of(v.text));
-    return port ? std::to_string(*port) : "nobody";
+    // One that asks has 65,536 more than its port, and `?` after it.
+    if (v.what == "says") return hex_of(it.says(bytes<32>(v.key), {.port = static_cast<std::uint16_t>(v.now & 65535), .asks = v.now > 65535}, bytes<8>(v.text)));
+    const auto said = it.hears(bytes<32>(v.key), bytes_of(v.text));
+    return said ? std::format("{}{}", said->port, said->asks ? "?" : "") : "nobody";
 }
 
 }  // namespace

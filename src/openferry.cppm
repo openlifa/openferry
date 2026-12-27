@@ -28,6 +28,7 @@ inline constexpr milliseconds kept    = std::chrono::days{14};
 // A path (§5): what the handshake is, and what the first line says it is for.
 inline constexpr std::string_view handshake = "Noise_XX_25519_ChaChaPoly_SHA256", prologue = "openferry/0.1";
 inline constexpr milliseconds     proves    = std::chrono::days{1};    // a statement of kind `path`, at most
+inline constexpr milliseconds     later     = milliseconds{250};       // another way is begun after one that says nothing (§5.7)
 enum class For : std::uint8_t { letters, wait, relay, relayed, content, bus };
 inline constexpr std::string_view fors[] = {"letters", "wait", "relay", "relayed", "content", "bus"};
 constexpr std::string_view name_of(For f) { return fors[std::to_underlying(f)]; }
@@ -52,7 +53,13 @@ inline constexpr milliseconds silent   = std::chrono::days{90};
 inline constexpr std::uint16_t    link_port = 7412;
 inline constexpr std::size_t      link_size = 48;
 inline constexpr std::string_view link_word = "OFY1";
-inline constexpr milliseconds     link_rest = std::chrono::minutes{1};
+inline constexpr milliseconds     link_rest = std::chrono::minutes{1}, link_again = std::chrono::seconds{1};    // by itself; at all
+inline constexpr std::size_t      link_tries = 10;    // paths in a minute to those that cannot be told (§10.4)
+struct LinkSaid {
+    std::uint16_t port { 0 };         // 0: nobody can come to it
+    bool          asks { false };    // whoever hears it is to say that it is there
+    friend bool operator==(const LinkSaid&, const LinkSaid&) = default;
+};
 
 // Two clocks (openself §4.2).
 inline constexpr milliseconds apart = std::chrono::minutes{10};

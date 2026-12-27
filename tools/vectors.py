@@ -35,8 +35,8 @@ def forgets(known, most):
     return sorted(gone)
 
 
-def says(secret, port, chance):
-    head = b'OFY1' + port.to_bytes(2, 'big') + bytes(2) + chance
+def says(secret, port, chance, asks=0):
+    head = b'OFY1' + port.to_bytes(2, 'big') + bytes([asks, 0]) + chance
     return head + hmac.new(secret, head, hashlib.sha256).digest()
 
 
@@ -143,11 +143,18 @@ def vectors():
         said = says(secret, port, bytes([i] * 8))
         case(f'says.{port}', 'says', said.hex(), key=secret.hex(), text=bytes([i] * 8).hex(), now=port)
         case(f'hears.{port}', 'hears', str(port), key=secret.hex(), text=said.hex())
+        asks = says(secret, port, bytes([i] * 8), 1)
+        case(f'says.{port}-and-asks', 'says', asks.hex(), key=secret.hex(), text=bytes([i] * 8).hex(), now=port + 65536)
+        case(f'hears.{port}-and-asks', 'hears', f'{port}?', key=secret.hex(), text=asks.hex())
     good = says(secret, 7411, bytes(range(8)))
     changed = bytearray(good)
     changed[4] ^= 1
+    turned = bytearray(good)
+    turned[6] ^= 1
+    case('hears.port-zero-asks', 'hears', '0?', key=secret.hex(), text=says(secret, 0, bytes(8), 1).hex())
+    case('hears.port-zero', 'hears', '0', key=secret.hex(), text=says(secret, 0, bytes(8)).hex())
     for id, bytes_ in {'other-domain': says(other, 7411, bytes(range(8))), 'changed-port': bytes(changed), 'cut': good[:-1], 'longer': good + b'x', 'another-word': b'OFY2' + good[4:],
-                       'port-zero': says(secret, 0, bytes(8)), 'empty': b''}.items():
+                       'made-to-ask': bytes(turned), 'asks-for-what-is-not-known': says(secret, 7411, bytes(8), 2), 'empty': b''}.items():
         case('hears.' + id, 'hears', 'nobody', key=secret.hex(), text=bytes_.hex())
     return out
 

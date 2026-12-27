@@ -44,7 +44,7 @@ struct Knows final : Implementation {
     }
     Names way(const Way&) override { return parts(next(), ' '); }
     Names forgets(std::span<const Known>, std::size_t) override { return parts(next(), ' '); }
-    std::string says(std::span<const unsigned char, 32>, std::uint16_t, std::span<const unsigned char, 8>) override {
+    std::string says(std::span<const unsigned char, 32>, openferry::LinkSaid, std::span<const unsigned char, 8>) override {
         const auto  text = next();
         std::string out;
         for (std::size_t i = 0; i + 1 < text.size(); i += 2) {
@@ -54,11 +54,11 @@ struct Knows final : Implementation {
         }
         return out;
     }
-    std::optional<std::uint16_t> hears(std::span<const unsigned char, 32>, std::string_view) override {
-        const auto    text = next();
-        std::uint16_t port = 0;
-        std::from_chars(text.data(), text.data() + text.size(), port);
-        return port == 0 ? std::nullopt : std::optional{port};
+    std::optional<openferry::LinkSaid> hears(std::span<const unsigned char, 32>, std::string_view) override {
+        const auto          text = next();
+        openferry::LinkSaid said {.port = 0, .asks = text.ends_with('?')};
+        if (std::from_chars(text.data(), text.data() + text.size(), said.port).ec != std::errc{}) return std::nullopt;
+        return said;
     }
 };
 
@@ -78,7 +78,7 @@ UTest Openferry__TheCheckHoldsWhatItSays{"Openferry.TheCheckHoldsWhatItSays", []
 }};
 
 UTest Openferry__TheCheckFindsWhatIsWrong{"Openferry.TheCheckFindsWhatIsWrong", [] {
-    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411"}) {
+    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411", "hears.7411-and-asks"}) {
         Knows knows;
         knows.wrong = id;
         const auto report = check(knows);
