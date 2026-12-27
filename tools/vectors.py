@@ -103,6 +103,8 @@ def vectors():
     path('ended', '!ended', now=T + 2 * DAY)
     path('ended-by-another-clock', name('node'), now=T + DAY + 9 * MINUTE)
     path('lasts-longer', '!late', until=T + 2 * DAY)
+    path('said-ahead', '!late', when=T + DAY, until=T + 2 * DAY)
+    path('said-ahead-by-another-clock', name('node'), when=T + HOUR + 9 * MINUTE)
     path('without-end', '!malformed', until=None)
     path('another-kind', '!malformed', kind='takes')
     path('without-static', '!malformed', body={})

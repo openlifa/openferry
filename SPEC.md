@@ -88,10 +88,11 @@ the higher first. The payload of the second and of the third message is openself
 statement of kind `path` from it whose body is `{"static": …}`, the Noise static key it uses, as hexadecimal digits, with
 `until` at most a day later.
 
-5.3 Each side MUST check that the statement is good by the key line in the card, and that `static` is the key the
-handshake proved. Who opened the path does so before it sends the third message, and closes where the name is not one it
-meant to reach: it has not told who it is then. A static key is made for each start of a
-node and kept nowhere.
+5.3 Each side MUST check that the statement is good by the key line in the card, that it was not said later than now by
+more than two clocks are apart (openself §4.2), and that `static` is the key the handshake proved: whoever once had a
+statement signed for a time to come would be that node then. Who opened the path does so before it sends the third message,
+and closes where the name is not one it meant to reach: it has not told who it is then. A static key is made for each start
+of a node and kept nowhere.
 
 5.4 What follows are Noise transport messages, each preceded by its length likewise. Their payloads joined are the stream.
 
@@ -157,7 +158,7 @@ no `introduce`, as for one it does not know: the two are not told apart.
 
 8.4 What it keeps for others has one bound (letters: 1,000 and 64 MiB where nothing else is said), shared by the nodes that
 bring it: where it is reached, what came last from who brought most is dropped (openanet §4.4). Of cards that others gave
-unasked the same holds.
+unasked the same holds, and of those that came with a letter from somebody to whom nothing went yet.
 
 8.5 Not to find somebody is an ordinary answer: one has not met them. What was to be sent stays with whoever wrote it and
 is tried again when something changed, until it ends.
