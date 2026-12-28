@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""tools/vectors.py [--check]: writes the vectors of openferry's conformance (SPEC.md §11) into vectors.jsonl, for any
+language, and into src/vectors.cppm, for `openferry.conformance`; --check: says whether both are what this writes.
+
+What is to come of each is worked out here by the rules of the specification, written once more and sharing no code with an
+implementation; beside the cases with a name there are many made by chance, from a fixed beginning.
+"""
+import hashlib, hmac, json, pathlib, random, sys
+
+T, MINUTE = 1_790_000_000_000, 60_000
+HOUR, DAY = 60 * MINUTE, 24 * 60 * MINUTE
+
+
+def name(word):
+    return hashlib.sha256(b'openferry vectors: ' + word.encode()).hexdigest()
+
+
+def text(value):
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+
+
+def way(self, home, inbox, own):
+    out = []
+    for one in [home, *inbox, *own]:
+        if one and one != self and one not in out:
+            out.append(one)
+    return out
+
+
+def forgets(known, most):
+    gone = {n for n, silent, keeps in known if not keeps and silent > 90 * DAY}
+    left = sorted(((silent, n) for n, silent, keeps in known if not keeps and n not in gone), reverse=True)
+    for _, n in left[:max(0, len(known) - len(gone) - most)]:
+        gone.add(n)
+    return sorted(gone)
+
+
+def says(secret, port, chance, asks=0):
+    head = b'OFY1' + port.to_bytes(2, 'big') + bytes([asks, 0]) + chance
+    return head + hmac.new(secret, head, hashlib.sha256).digest()
+
+
+def vectors():
+    out = []
+
+    def case(id, what, expected, **given):
+        out.append({'id': id, 'what': what, **given, 'expected': expected})
+
+    def letter(id, expected, line=None, **more):
+        members = {'v': '0.1', 'to': name('one'), 'until': T + DAY, 'key': name('seal'), 'size': 1000, **more}
+        case('letter.' + id, 'letter', expected, text=line if line is not None else text({k: v for k, v in members.items() if v is not None}), now=T)
+
+    letter('good', name('one'))
+    letter('member-that-is-not-known', name('one'), colour={'red': 1})
+    letter('as-large-as-one-is', name('one'), size=262144)
+    letter('larger', '!size', size=262145)
+    letter('empty', '!malformed', size=0)
+    letter('ended', '!ended', until=T - DAY)
+    letter('ended-by-another-clock', name('one'), until=T - 9 * MINUTE)
+    letter('as-long-as-one-is', name('one'), until=T + 14 * DAY + 9 * MINUTE)
+    letter('longer', '!late', until=T + 15 * DAY)
+    letter('another-version', '!version', v='9')
+    letter('to-many', '!malformed', to=[name('one'), name('two')])
+    letter('to-no-name', '!malformed', to='one')
+    letter('no-key', '!malformed', key=None)
+    letter('key-in-capitals', '!malformed', key=name('seal').upper())
+    letter('no-size', '!malformed', size=None)
+    letter('size-of-words', '!malformed', size='1000')
+    letter('no-until', '!malformed', until=None)
+    letter('twice', '!malformed', line='{"v":"0.1","to":"%s","to":"%s","until":%d,"key":"%s","size":9}' % (name('one'), name('two'), T + DAY, name('seal')))
+    letter('no-object', '!malformed', line='[]')
+    letter('no-json', '!malformed', line='{"v":"0.1"')
+
+    def card(id, expected, now=T, **more):
+        members = {'n': 1, 'seal': {'key': name('seal'), 'until': T + DAY}, **more}
+        if not isinstance(expected, str):
+            expected = '|'.join([expected[0], ' '.join(expected[1]), ' '.join(expected[2])])
+        case('card.' + id, 'card', expected, text=text({k: v for k, v in members.items() if v is not None}), now=now)
+
+    seal, one, two = name('seal'), name('one'), name('two')
+    card('seal-alone', (seal, [], []))
+    card('inbox', (seal, [one, two], []), inbox=[one, two])
+    card('no-seal', '!closed', seal=None, inbox=[one])
+    card('seal-that-has-ended', ('', [one], []), now=T + 2 * DAY, inbox=[one])
+    card('seal-ended-by-another-clock', (seal, [], []), now=T + DAY + 9 * MINUTE)
+    card('seal-without-key', '!malformed', seal={'until': T + DAY})
+    card('seal-without-end', '!malformed', seal={'key': seal})
+    card('inbox-that-is-no-name', '!malformed', inbox=['one'])
+    card('inbox-that-is-no-list', '!malformed', inbox=one)
+    at = [{'by': 'tcp', 'to': '192.0.2.7:7411'}, {'by': 'quic', 'to': 'x'}, {'by': 'tcp', 'to': '[2001:db8::7]:7411'}, {'by': 'tcp', 'to': 'node.example.org:443', 'since': 1}]
+    card('at', (seal, [], ['192.0.2.7:7411', '[2001:db8::7]:7411', 'node.example.org:443']), at=at)
+    for id, to in {'no-port': '192.0.2.7', 'port-zero': '192.0.2.7:0', 'port-too-high': '192.0.2.7:65536', 'port-of-words': 'a:b', 'no-host': ':80', 'six-without-brackets': '2001:db8::7:80',
+                   'brackets-around-a-name': '[node]:80', 'space': 'a b:80', 'one-that-is-a-path': '../a:80'}.items():
+        card('at-' + id, '!malformed', at=[{'by': 'tcp', 'to': to}])
+    card('at-without-by', '!malformed', at=[{'to': '192.0.2.7:80'}])
+
+    def path(id, expected, key=name('static'), now=T + HOUR, **more):
+        members = {'v': '0.2', 'kind': 'path', 'from': name('node'), 'when': T, 'until': T + DAY, 'body': {'static': name('static')}, **more}
+        case('path.' + id, 'path', expected, text=text({k: v for k, v in members.items() if v is not None}), key=key, now=now)
+
+    path('good', name('node'))
+    path('another-key', '!other', key=name('another'))
+    path('ended', '!ended', now=T + 2 * DAY)
+    path('ended-by-another-clock', name('node'), now=T + DAY + 9 * MINUTE)
+    path('lasts-longer', '!late', until=T + 2 * DAY)
+    path('said-ahead', '!late', when=T + DAY, until=T + 2 * DAY)
+    path('said-ahead-by-another-clock', name('node'), when=T + HOUR + 9 * MINUTE)
+    path('without-end', '!malformed', until=None)
+    path('another-kind', '!malformed', kind='takes')
+    path('without-static', '!malformed', body={})
+    path('for-the-bus-inside-of-one', '!other', body={'static': name('static'), 'for': 'bus'})
+    path('static-that-is-none', '!malformed', body={'static': 'abc'})
+
+    chance = random.Random(20261227)
+    nodes = [name(f'node {i}') for i in range(8)]
+
+    def ways(id, self, home, inbox, own):
+        case('way.' + id, 'way', ' '.join(way(self, home, inbox, own)), text='|'.join([self, home, ' '.join(inbox), ' '.join(own)]))
+
+    ways('home-first', nodes[0], nodes[1], [nodes[2], nodes[3]], [nodes[4]])
+    ways('nobody', nodes[0], '', [], [])
+    ways('its-own-inbox', nodes[0], nodes[1], [nodes[1], nodes[2]], [])
+    ways('the-one-that-asks', nodes[0], '', [nodes[0], nodes[2]], [nodes[0], nodes[4]])
+    for i in range(20):
+        some = lambda most: chance.sample(nodes, chance.randint(0, most))
+        ways(f'by-chance-{i}', nodes[0], chance.choice(['', *nodes]), some(4), some(4))
+
+    def forgetting(id, known, most):
+        case('forgets.' + id, 'forgets', ' '.join(forgets(known, most)), text=''.join(f'{n} {s} {int(k)}\n' for n, s, k in known), now=most)
+
+    forgetting('nobody', [(nodes[0], 0, False), (nodes[1], 90 * DAY, False)], 10)
+    forgetting('silent', [(nodes[0], 90 * DAY + 1, False), (nodes[1], 90 * DAY + 1, True)], 10)
+    forgetting('too-many', [(nodes[i], i * DAY, False) for i in range(5)], 3)
+    forgetting('those-that-stay-count', [(nodes[i], i * DAY, i > 2) for i in range(5)], 3)
+    forgetting('no-more-than-there-are', [(nodes[i], i * DAY, True) for i in range(5)], 3)
+    for i in range(20):
+        silences = chance.sample(range(0, 120), 12)
+        forgetting(f'by-chance-{i}', [(name(f'known {k}'), s * DAY + k, chance.random() < .3) for k, s in enumerate(silences)], chance.randint(0, 12))
+
+    secret = hashlib.sha256(b'openferry vectors: domain').digest()
+    other = hashlib.sha256(b'openferry vectors: other domain').digest()
+    for i, port in enumerate([7411, 1, 65535]):
+        said = says(secret, port, bytes([i] * 8))
+        case(f'says.{port}', 'says', said.hex(), key=secret.hex(), text=bytes([i] * 8).hex(), now=port)
+        case(f'hears.{port}', 'hears', str(port), key=secret.hex(), text=said.hex())
+        asks = says(secret, port, bytes([i] * 8), 1)
+        case(f'says.{port}-and-asks', 'says', asks.hex(), key=secret.hex(), text=bytes([i] * 8).hex(), now=port + 65536)
+        case(f'hears.{port}-and-asks', 'hears', f'{port}?', key=secret.hex(), text=asks.hex())
+    good = says(secret, 7411, bytes(range(8)))
+    changed = bytearray(good)
+    changed[4] ^= 1
+    turned = bytearray(good)
+    turned[6] ^= 1
+    case('hears.port-zero-asks', 'hears', '0?', key=secret.hex(), text=says(secret, 0, bytes(8), 1).hex())
+    case('hears.port-zero', 'hears', '0', key=secret.hex(), text=says(secret, 0, bytes(8)).hex())
+    for id, bytes_ in {'other-domain': says(other, 7411, bytes(range(8))), 'changed-port': bytes(changed), 'cut': good[:-1], 'longer': good + b'x', 'another-word': b'OFY2' + good[4:],
+                       'made-to-ask': bytes(turned), 'asks-for-what-is-not-known': says(secret, 7411, bytes(8), 2), 'empty': b''}.items():
+        case('hears.' + id, 'hears', 'nobody', key=secret.hex(), text=bytes_.hex())
+    return out
+
+
+def module(cases):
+    def raw(value):
+        return f'R"~~({value})~~"'
+    rows = ''.join('    {' + ', '.join(f'.{n} = {c[n] if n == "now" else raw(c[n])}' for n in ('id', 'what', 'text', 'key', 'now', 'expected') if n in c) + '},\n' for c in cases)
+    return f'''// Written by tools/vectors.py: what is given and what is to come of it (SPEC.md §11). Not to be edited.
+export module openferry.vectors;
+
+import std;
+
+export namespace openferry {{
+
+struct Vector {{
+    std::string_view id, what, text, key;
+    std::int64_t     now {{ 0 }};    // or the port, or how many are kept
+    std::string_view expected;    // beginning with `!`: a fault
+}};
+
+inline constexpr Vector vectors[] = {{
+{rows}}};
+
+}}  // namespace openferry
+'''
+
+
+def main():
+    here = pathlib.Path(__file__).resolve().parent.parent
+    cases = vectors()
+    files = {here / 'vectors.jsonl': ''.join(json.dumps(c, ensure_ascii=False) + '\n' for c in cases), here / 'src/vectors.cppm': module(cases)}
+    stale = [f.name for f, value in files.items() if not f.exists() or f.read_text(encoding='utf-8') != value]
+    if '--check' in sys.argv[1:]:
+        sys.exit(f"stale: {', '.join(stale)}: run tools/vectors.py" if stale else 0)
+    for file, value in files.items():
+        file.write_text(value, encoding='utf-8', newline='\n')
+    print(f'{len(cases)} vectors')
+
+
+main()

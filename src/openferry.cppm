@@ -1,0 +1,80 @@
+// openferry: how what one says gets to somebody whose name one knows (SPEC.md): the words and the bounds, as declarations.
+// Sealing, connecting and keeping are an implementation's; `openferry.conformance` holds it to the specification.
+export module openferry;
+
+import std;
+
+export namespace openferry {
+
+using std::chrono::milliseconds;
+
+// The version of SPEC.md these declarations are, as a letter's `v` names it.
+inline constexpr std::string_view version = "0.1";
+
+// Whom a node takes letters for (§2.2).
+enum class TakesFor : std::uint8_t { none, domain, related, known };
+inline constexpr std::string_view takes_for[] = {"none", "domain", "related", "known"};
+constexpr std::string_view name_of(TakesFor t) { return takes_for[std::to_underlying(t)]; }
+
+// The kinds of openself's statements this document defines (§2.3, §5.2, §6.2).
+namespace kind {
+inline constexpr std::string_view domain = "domain", path = "path", takes = "takes";
+}
+
+// A letter (§4.1).
+inline constexpr std::size_t  largest = 262144;
+inline constexpr milliseconds kept    = std::chrono::days{14};
+
+// A path (§5): what the handshake is, and what the first line says it is for.
+inline constexpr std::string_view handshake = "Noise_XX_25519_ChaChaPoly_SHA256", prologue = "openferry/0.1";
+inline constexpr milliseconds     proves    = std::chrono::days{1};    // a statement of kind `path`, at most
+inline constexpr milliseconds     later     = milliseconds{250};       // another way is begun after one that says nothing (§5.7)
+enum class For : std::uint8_t { letters, wait, relay, relayed, content, bus };
+inline constexpr std::string_view fors[] = {"letters", "wait", "relay", "relayed", "content", "bus"};
+constexpr std::string_view name_of(For f) { return fors[std::to_underlying(f)]; }
+constexpr std::optional<For> path_for(std::string_view word) {
+    const auto at = std::ranges::find(fors, word);
+    return at == std::end(fors) ? std::nullopt : std::optional{static_cast<For>(at - std::begin(fors))};
+}
+
+// Why a node does not do what it was asked over a path (§5.5, §6, §7.1).
+namespace no {
+inline constexpr std::string_view unknown = "unknown", nobody = "nobody", full = "full", size = "size", ended = "ended", key = "key", away = "away", clock = "clock";
+}
+
+inline constexpr milliseconds alive = std::chrono::seconds{60}, gone = std::chrono::seconds{180};    // one that waits (§6.4)
+inline constexpr int          turns = 2;                                                            // a question for a card (§6.3)
+
+// Contacts and what is kept for others, where nothing else is said (§8.2, §8.4).
+inline constexpr std::size_t  contacts = 1000, letters = 1000, room = std::size_t{64} << 20;
+inline constexpr milliseconds silent   = std::chrono::days{90};
+
+// To all of a link (§10.1).
+inline constexpr std::uint16_t    link_port = 7412;
+inline constexpr std::size_t      link_size = 48;
+inline constexpr std::string_view link_word = "OFY1";
+inline constexpr milliseconds     link_rest = std::chrono::minutes{1}, link_again = std::chrono::seconds{1};    // by itself; at all
+inline constexpr std::size_t      link_tries = 10;    // paths in a minute to those that cannot be told (§10.4)
+struct LinkSaid {
+    std::uint16_t port { 0 };         // 0: nobody can come to it
+    bool          asks { false };    // whoever hears it is to say that it is there
+    friend bool operator==(const LinkSaid&, const LinkSaid&) = default;
+};
+
+// Two clocks (openself §4.2).
+inline constexpr milliseconds apart = std::chrono::minutes{10};
+
+// Why a letter, a card or a statement of kind `path` is of no use here.
+enum class Fault : std::uint8_t {
+    malformed,    // it does not read
+    version,      // it is of a version that is not known here
+    ended,        // its `until` has passed
+    late,         // its `until` is later than it may be
+    size,         // it states more bytes than a letter has
+    closed,       // a card without `seal`: nobody writes to its subject (§3)
+    other         // it proves another key than the one the handshake did (§5.3), or was said for something else (§5.6)
+};
+inline constexpr std::string_view faults[] = {"malformed", "version", "ended", "late", "size", "closed", "other"};
+constexpr std::string_view name_of(Fault f) { return faults[std::to_underlying(f)]; }
+
+}  // namespace openferry
