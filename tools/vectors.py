@@ -5,7 +5,7 @@ language, and into src/vectors.cppm, for `openferry.conformance`; --check: says 
 What is to come of each is worked out here by the rules of the specification, written once more and sharing no code with an
 implementation; beside the cases with a name there are many made by chance, from a fixed beginning.
 """
-import hashlib, hmac, json, pathlib, random, sys
+import base64, hashlib, hmac, json, pathlib, random, sys
 
 T, MINUTE = 1_790_000_000_000, 60_000
 HOUR, DAY = 60 * MINUTE, 24 * 60 * MINUTE
@@ -38,6 +38,23 @@ def forgets(known, most):
 def says(secret, port, chance, asks=0):
     head = b'OFY1' + port.to_bytes(2, 'big') + bytes([asks, 0]) + chance
     return head + hmac.new(secret, head, hashlib.sha256).digest()
+
+
+def digits(one, its, other, others):
+    first, second = sorted([(one, its), (other, others)])
+    said = 'openferry pair\n' + ''.join(f'{x}\n' for x in (first[0], second[0], first[1], second[1]))
+    return f"{int.from_bytes(hashlib.sha256(said.encode()).digest()[:8], 'big') % 1_000_000:06}"
+
+
+def stays(one, other):
+    first, second = one[1] and other[2], other[1] and one[2]
+    if first and second:
+        return 'one' if (-one[3], one[0]) < (-other[3], other[0]) else 'other'
+    return 'one' if first else 'other' if second else 'neither'
+
+
+def carried(value):
+    return 'openferry:' + base64.urlsafe_b64encode(value if isinstance(value, bytes) else text(value).encode()).decode().rstrip('=')
 
 
 def vectors():
@@ -156,6 +173,36 @@ def vectors():
     for id, bytes_ in {'other-domain': says(other, 7411, bytes(range(8))), 'changed-port': bytes(changed), 'cut': good[:-1], 'longer': good + b'x', 'another-word': b'OFY2' + good[4:],
                        'made-to-ask': bytes(turned), 'asks-for-what-is-not-known': says(secret, 7411, bytes(8), 2), 'empty': b''}.items():
         case('hears.' + id, 'hears', 'nobody', key=secret.hex(), text=bytes_.hex())
+
+    chance = bytes(range(40, 80))
+    pairing = b'OFY1' + (7411).to_bytes(2, 'big') + bytes([1, 1]) + chance
+    case('pairs.good', 'pairs', '7411', text=pairing.hex())
+    case('pairs.where-nobody-can-come', 'pairs', '0', text=(pairing[:4] + bytes(2) + pairing[6:]).hex())
+    for id, bytes_ in {'one-of-a-domain': good, 'asks-only': says(secret, 7411, bytes(8), 1), 'cut': pairing[:-1], 'another-word': b'OFY2' + pairing[4:], 'another-byte': pairing[:7] + b'\2' + pairing[8:],
+                       'does-not-ask': pairing[:6] + b'\0' + pairing[7:]}.items():
+        case('pairs.' + id, 'pairs', 'nobody', text=bytes_.hex())
+    for i in range(8):
+        a, b, x, y = (name(f'{w}{i}') for w in ('pairs', 'with', 'number', 'other number'))
+        case(f'digits.{i}', 'digits', digits(a, x, b, y), text=f'{a} {x} {b} {y}')
+        case(f'digits.{i}-from-the-other-side', 'digits', digits(a, x, b, y), text=f'{b} {y} {a} {x}')
+    begins = next(i for i in range(1000) if digits(name('a'), name(f'n{i}'), name('b'), name('m')).startswith('0'))
+    case('digits.six-of-them', 'digits', digits(name('a'), name(f'n{begins}'), name('b'), name('m')), text=f"{name('a')} {name(f'n{begins}')} {name('b')} {name('m')}")
+    shared = hashlib.sha256(b'openferry vectors: line').digest()[:16]
+    for a, b in ((name('one'), name('two')), (name('two'), name('one'))):
+        case(f'by.{a[:4]}-to-{b[:4]}', 'by', hmac.new(shared, f'openferry pair\n{a}\n{b}\n'.encode(), hashlib.sha256).hexdigest(), key=shared.hex(), text=f'{a} {b}')
+    small, great = sorted([name('one'), name('two')])
+    for id, one, other in (('one-has-others', (small, 1, 0, 5), (great, 1, 1, 90)), ('the-other-has-others', (small, 1, 1, 90), (great, 1, 0, 5)), ('both-have-others', (small, 1, 0, 5), (great, 1, 0, 6)),
+                           ('its-owner-is-elsewhere', (small, 0, 0, 5), (great, 1, 1, 6)), ('longer', (small, 1, 1, 5), (great, 1, 1, 6)), ('longer-is-the-first', (great, 1, 1, 7), (small, 1, 1, 6)),
+                           ('at-once', (great, 1, 1, 6), (small, 1, 1, 6)), ('neither-has-a-key', (small, 0, 1, 5), (great, 0, 1, 6))):
+        case('stays.' + id, 'stays', stays(one, other), text=' '.join(str(x) for x in (*one, *other)))
+    made = {'node': name('one'), 'at': ['192.168.1.10:7411', '[fe80::1]:7411'], 'secret': shared.hex(), 'until': T + 5 * MINUTE}
+    line = lambda id, expected, value: case('line.' + id, 'line', expected, text=value if isinstance(value, str) else carried(value), now=T)
+    line('good', f"{made['node']}|{' '.join(made['at'])}|{made['secret']}|{made['until']}", made)
+    line('with-a-member-that-is-not-known', f"{made['node']}|{' '.join(made['at'])}|{made['secret']}|{made['until']}", {**made, 'colour': 'red'})
+    line('ended', '!ended', {**made, 'until': T - 11 * MINUTE})
+    line('for-longer-than-one-is', '!late', {**made, 'until': T + DAY})
+    for id, value in (('no-node', {**made, 'node': 'one'}), ('no-secret', {**made, 'secret': shared.hex()[:-2]}), ('nowhere', {**made, 'at': []}), ('no-object', b'[]'), ('no-line', 'https://example.org'), ('no-base64', 'openferry:{}')):
+        line(id, '!malformed', value)
     return out
 
 

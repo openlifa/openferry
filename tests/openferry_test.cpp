@@ -60,6 +60,27 @@ struct Knows final : Implementation {
         if (std::from_chars(text.data(), text.data() + text.size(), said.port).ec != std::errc{}) return std::nullopt;
         return said;
     }
+    std::optional<std::uint16_t> pairs(std::string_view) override {
+        const auto    text = next();
+        std::uint16_t port = 0;
+        return std::from_chars(text.data(), text.data() + text.size(), port).ec == std::errc{} ? std::optional{port} : std::nullopt;
+    }
+    std::string digits(std::string_view, std::string_view, std::string_view, std::string_view) override { return std::string{next()}; }
+    std::string by(std::span<const unsigned char, 16>, std::string_view, std::string_view) override { return std::string{next()}; }
+    Result<Carried> line(std::string_view, std::int64_t) override {
+        const auto text = next();
+        if (text.starts_with('!')) return std::unexpected(fault(text.substr(1)));
+        std::vector<std::string> of;
+        for (const auto part : text | std::views::split('|')) of.emplace_back(std::string_view{part});
+        if (of.size() != 4) return Carried{};
+        Carried out {.node = of[0], .at = parts(of[1], ' '), .secret = of[2]};
+        std::from_chars(of[3].data(), of[3].data() + of[3].size(), out.until);
+        return out;
+    }
+    openferry::Stays stays(const openferry::Pairs&, const openferry::Pairs&) override {
+        const auto text = next();
+        return text == "one" ? openferry::Stays::one : text == "other" ? openferry::Stays::other : openferry::Stays::neither;
+    }
 };
 
 }  // namespace
@@ -70,6 +91,19 @@ UTest Openferry__AWordIsReadAsItIsWritten{"Openferry.AWordIsReadAsItIsWritten", 
     expect(eq(openferry::name_of(openferry::TakesFor::related), std::string_view{"related"}));
 }};
 
+// The rule of who stays is one, whichever of the two asks.
+UTest Openferry__TwoAgreeWhoStays{"Openferry.TwoAgreeWhoStays", [] {
+    using enum openferry::Stays;
+    for (int i = 0; i < 256; ++i) {
+        const openferry::Pairs a {.node = "a", .adds = (i & 1) != 0, .joins = (i & 2) != 0, .since = std::chrono::milliseconds{i >> 4 & 3}};
+        const openferry::Pairs b {.node = "b", .adds = (i & 4) != 0, .joins = (i & 8) != 0, .since = std::chrono::milliseconds{i >> 6 & 3}};
+        const auto here = openferry::stays(a, b), there = openferry::stays(b, a);
+        expect(here == neither ? there == neither : (here == one) == (there == other));
+        expect(here != one || (a.adds && b.joins));
+        expect(here != other || (b.adds && a.joins));
+    }
+}};
+
 UTest Openferry__TheCheckHoldsWhatItSays{"Openferry.TheCheckHoldsWhatItSays", [] {
     Knows      knows;
     const auto all = check(knows);
@@ -78,7 +112,7 @@ UTest Openferry__TheCheckHoldsWhatItSays{"Openferry.TheCheckHoldsWhatItSays", []
 }};
 
 UTest Openferry__TheCheckFindsWhatIsWrong{"Openferry.TheCheckFindsWhatIsWrong", [] {
-    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411", "hears.7411-and-asks"}) {
+    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411", "hears.7411-and-asks", "pairs.good", "digits.0", "line.good", "line.ended", "stays.longer"}) {
         Knows knows;
         knows.wrong = id;
         const auto report = check(knows);

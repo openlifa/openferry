@@ -102,7 +102,8 @@ clocks are apart, which neither would be told otherwise.
 5.4 What follows are Noise transport messages, each preceded by its length likewise. Their payloads joined are the stream.
 
 5.5 One path is for one thing. The first line says what: `{"for": …}`; the answer is a line, `{"ok": true}` or
-`{"no": <why>}`. `for` is `letters`, `wait`, `relay`, `relayed`, `content` or `bus`; another is answered `{"no": "unknown"}`.
+`{"no": <why>}`. `for` is `letters`, `wait`, `relay`, `relayed`, `content`, `bus` or `pair` (§10.5); another is answered
+`{"no": "unknown"}`.
 Where a better path can be had, what comes next goes over it, and what is under way ends where it began.
 
 5.6 What follows `{"for": "bus"}` is openbus, by which one node uses what another offers it. That is for a program that is
@@ -202,11 +203,59 @@ which it has to be found. It asks with 32 random bytes in place of the last 32. 
 yet says that it is there where somebody asks whom it cannot tell; and the first opens a path to whoever says so, for at most
 ten in a minute, and goes on only where the name that is proved is of a node whose card its person had with the owner's.
 
+### Two nodes become one owner's
+
+10.5 **Pairing** makes two nodes one owner's in one step, while their person is at both. A node pairs because its person said so
+there a moment ago, for five minutes at most and with three others at most, not counting one that proved the secret of a line
+(10.11). At any other time `{"for": "pair"}` is answered `{"no": "unknown"}`, and nothing of what follows is said.
+
+10.6 The two find each other by one of these:
+
+- on a link: a node that pairs says so every two seconds by a datagram as in 10.1 that asks, whose zero byte is 1 and whose last
+  32 bytes are random. Another that pairs opens a path to the sender. To every other node it is a datagram of nobody's;
+- at an address the person was told at the other;
+- by a **line** that one of the two made and the person carried to the other, as a picture or as text: `openferry:` and, in base64url
+  without padding, `{"node": <name>, "at": [<host>:<port>, …], "secret": <32 hexadecimal digits>, "until": …}`. It is good once.
+
+A node that was given an address goes there again, once a second at most, until it is over with whoever is there or its time is: the
+other person may begin later, and a path may be lost.
+
+10.7 Whoever opens the path says `{"for": "pair", "promised": …}` and is answered `{"ok": true, "promised": …}`; then it says
+`{"number": …}` and is answered with the same. `number` is 32 random bytes as hexadecimal digits, made for this pairing and this other,
+and `promised` the SHA-256 of these bytes. Neither says its number before the other promised one. Each MUST hold the other to its
+promise, and to one promise for as long as it pairs, over whichever path. What both show to their person is six decimal digits: the
+first eight bytes, the highest first, of the SHA-256 of `openferry pair`, the smaller name, the greater name, and the number of each in
+that order, each followed by a line feed, modulo 1,000,000.
+
+Somebody in the middle shows each of the two another name. The promise leaves them one try in a million, where they
+could else compute until the digits are the same.
+
+10.8 Beside `number` each says what follows from it: `adds`, that its owner's key is here and takes in another node; `joins`, that it
+has no other nodes and may become another owner's; `for`, for how long it had been pairing when it first said so to this other, in
+milliseconds; and `called`. Each MUST hold the other to the first `adds`, `joins` and `for` it said, over whichever path: with one that
+says something else it is over. The one that adds stays with its owner and the other joins. Where both could do either, the one stays
+that has been pairing for longer, and of two that began at once the one of the smaller name. Where neither can, they cannot be paired.
+
+10.9 Each node shows its person the digits and which of the two becomes the other's owner's. Where the person says that the digits are
+the same and agrees to that, it says `{"agrees": true, "stays": <the name of the one that stays>, "cards": …}`: its card, and, where it
+stays, the card of its owner before it. With one that names another as the one that stays it is over: the two persons agreed to different
+things. A node whose time to pair is over MUST NOT take part in this any more, whatever its person says then.
+
+10.10 When both have agreed, the one that stays adds the other (§2.3), and says `{"added": true}` once that is done. The other joins when
+it has heard this and not before, so that it never becomes the node of an owner who did not take it in; it waits for this for a
+minute at most, also after its time to pair. A node to which the other agreed and its own person did not does nothing. What a node
+may do at the other is no part of pairing, and MUST NOT be let before both have agreed.
+
+10.11 Whoever opened the path by a line adds `by` to its first line, the HMAC-SHA256 with `secret` over `openferry pair`, its own name and
+the other's, each followed by a line feed. No digits are shown then: that it knows the secret proves the one to the other. It does not
+say who read the line. The person at each is asked all the same whether what follows is meant (10.9), at the one that made it with the
+name of the one that used it.
+
 ## 11. Conformance
 
 `openferry.conformance` holds an implementation to [the vectors](vectors.jsonl): the lines of letters (§4), what a card says
-of reaching somebody (§3), what a `path` statement proves (§5.3), the way of a letter (§9), whom a node forgets (§8.2) and
-datagrams (§10). The handshake is held by the vectors of Noise. `tools/vectors.py` writes ours and shares no code with an
+of reaching somebody (§3), what a `path` statement proves (§5.3), the way of a letter (§9), whom a node forgets (§8.2),
+datagrams (§10), the digits of a pairing (§10.7) and who stays (§10.8). The handshake is held by the vectors of Noise. `tools/vectors.py` writes ours and shares no code with an
 implementation.
 
 ## 12. Security considerations
@@ -214,6 +263,8 @@ implementation.
 - Who carries a letter learns to whom it goes, when, and its size. Who relays learns who speaks to whom.
 - A `seal` key that is stolen opens the letters of its few days.
 - Whoever has one neighbour only sees of the world what that one shows: it can keep somebody from them, and pass for nobody.
+- Whoever is on the link while two nodes pair learns that they do, what they are called, and of each whether it is alone. A person who says
+  yes to digits they did not compare takes in whoever is there.
 - A node reads bytes of strangers. It SHOULD run with no key of a subject and no file of its owner: who signs and who
   opens letters is another program.
 - To be told that something came costs its receiver: who may wake whom is not for this document.
