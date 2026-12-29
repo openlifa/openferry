@@ -29,8 +29,8 @@ inline constexpr milliseconds kept    = std::chrono::days{14};
 inline constexpr std::string_view handshake = "Noise_XX_25519_ChaChaPoly_SHA256", prologue = "openferry/0.1";
 inline constexpr milliseconds     proves    = std::chrono::days{1};    // a statement of kind `path`, at most
 inline constexpr milliseconds     later     = milliseconds{250};       // another way is begun after one that says nothing (§5.7)
-enum class For : std::uint8_t { letters, wait, relay, relayed, content, bus };
-inline constexpr std::string_view fors[] = {"letters", "wait", "relay", "relayed", "content", "bus"};
+enum class For : std::uint8_t { letters, wait, relay, relayed, content, bus, pair };
+inline constexpr std::string_view fors[] = {"letters", "wait", "relay", "relayed", "content", "bus", "pair"};
 constexpr std::string_view name_of(For f) { return fors[std::to_underlying(f)]; }
 constexpr std::optional<For> path_for(std::string_view word) {
     const auto at = std::ranges::find(fors, word);
@@ -58,8 +58,27 @@ inline constexpr std::size_t      link_tries = 10;    // paths in a minute to th
 struct LinkSaid {
     std::uint16_t port { 0 };         // 0: nobody can come to it
     bool          asks { false };    // whoever hears it is to say that it is there
+    bool          pairs { false };   // its person is at it, and wants another there to be of the same owner (§10.6)
     friend bool operator==(const LinkSaid&, const LinkSaid&) = default;
 };
+
+// Two nodes become one owner's (§10.5 to §10.11).
+inline constexpr milliseconds     pairs_for = std::chrono::minutes{5}, pairs_again = std::chrono::seconds{2};    // at most; between two datagrams
+inline constexpr milliseconds     pair_waits = std::chrono::minutes{1};                                           // for the other to have taken this one in
+inline constexpr std::size_t      pairs_with = 3;                                                                 // others in one pairing
+inline constexpr std::string_view pair_word = "openferry pair", line_word = "openferry:";
+struct Pairs {
+    std::string_view node;
+    bool             adds { false }, joins { false };    // its owner's key is here; it has no others
+    milliseconds     since { 0 };                         // for how long it has been pairing
+};
+enum class Stays : std::uint8_t { one, other, neither };
+// Whose owner is that of both from then on (§10.8).
+constexpr Stays stays(const Pairs& one, const Pairs& other) {
+    const bool first = one.adds && other.joins, second = other.adds && one.joins;
+    if (first && second) return one.since != other.since ? one.since > other.since ? Stays::one : Stays::other : one.node < other.node ? Stays::one : Stays::other;
+    return first ? Stays::one : second ? Stays::other : Stays::neither;
+}
 
 // Two clocks (openself §4.2).
 inline constexpr milliseconds apart = std::chrono::minutes{10};

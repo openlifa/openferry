@@ -28,6 +28,14 @@ struct Way {
     Names       own;      // of one's own domain, those that take letters for those outside
 };
 
+// What a person carries from one node to the other (§10.6).
+struct Carried {
+    std::string  node;
+    Names        at;
+    std::string  secret;    // hexadecimal digits
+    std::int64_t until { 0 };
+};
+
 class Implementation {
 public:
     virtual ~Implementation() = default;
@@ -44,6 +52,14 @@ public:
     // What a node says to all of a link, and what one hears of it (§10); nothing: it is none of the domain's.
     virtual std::string says(std::span<const unsigned char, 32> secret, LinkSaid what, std::span<const unsigned char, 8> random) = 0;
     virtual std::optional<LinkSaid> hears(std::span<const unsigned char, 32> secret, std::string_view datagram) = 0;
+    // The port of one that pairs; nothing: it says no such thing.
+    virtual std::optional<std::uint16_t> pairs(std::string_view datagram) = 0;
+    // What both show, by the names and the numbers of the two (§10.7); and what whoever read a line shows to the one that made it (§10.11).
+    virtual std::string digits(std::string_view one, std::string_view its, std::string_view other, std::string_view others) = 0;
+    virtual std::string by(std::span<const unsigned char, 16> secret, std::string_view opens, std::string_view made) = 0;
+    virtual Result<Carried> line(std::string_view text, std::int64_t now) = 0;
+    // Whose owner is that of both (§10.8).
+    virtual Stays stays(const Pairs& one, const Pairs& other) = 0;
 };
 
 struct Report {
@@ -125,6 +141,29 @@ std::string answer(Implementation& it, const Vector& v) {
         auto gone = it.forgets(known, static_cast<std::size_t>(v.now));
         std::ranges::sort(gone);
         return joined(gone);
+    }
+    if (v.what == "digits" || v.what == "by" || v.what == "stays") {
+        const auto of = parts_of(v.text);
+        if (v.what == "digits") return it.digits(of.at(0), of.at(1), of.at(2), of.at(3));
+        if (v.what == "by") return it.by(bytes<16>(v.key), of.at(0), of.at(1));
+        // Of each its name, whether it adds and joins, and for how long it has been pairing.
+        const auto is = [&](std::size_t i) {
+            Pairs out {.node = of.at(i), .adds = of.at(i + 1) == "1", .joins = of.at(i + 2) == "1"};
+            std::int64_t since = 0;
+            std::from_chars(of.at(i + 3).data(), of.at(i + 3).data() + of.at(i + 3).size(), since);
+            out.since = milliseconds{since};
+            return out;
+        };
+        constexpr std::string_view names[] = {"one", "other", "neither"};
+        return std::string{names[std::to_underlying(it.stays(is(0), is(4)))]};
+    }
+    if (v.what == "line") {
+        const auto r = it.line(v.text, v.now);
+        return r ? std::format("{}|{}|{}|{}", r->node, joined(r->at), r->secret, r->until) : told(r.error());
+    }
+    if (v.what == "pairs") {
+        const auto port = it.pairs(bytes_of(v.text));
+        return port ? std::to_string(*port) : "nobody";
     }
     // One that asks has 65,536 more than its port, and `?` after it.
     if (v.what == "says") return hex_of(it.says(bytes<32>(v.key), {.port = static_cast<std::uint16_t>(v.now & 65535), .asks = v.now > 65535}, bytes<8>(v.text)));

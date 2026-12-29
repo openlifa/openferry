@@ -3,7 +3,7 @@
 [package]
 namespace   = "openlifa"
 name        = "openferry"
-version     = "0.1.0"
+version     = "0.1.1"
 description = "openferry: letters and paths between nodes that know each other by name: the specification and its C++ modules"
 license     = "Apache-2.0"
 authors     = ["OpenLifa", "Sunrisepeak"]
