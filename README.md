@@ -23,7 +23,7 @@ everybody begins with, and none that has to be there. Who carries a letter sees 
 |---|---|
 | [SPEC.md](SPEC.md) | the specification (normative): nodes, letters, paths, relays, contacts, finding one's own on a link |
 | [vectors.jsonl](vectors.jsonl) | what is given and what is to come of it, for an implementation in any language |
-| [src/](src/) | the words and bounds as a C++ module, `openferry` (`openlifa.openferry = "0.1.1"`), and the check of an implementation, `openferry.conformance` |
+| [src/](src/) | the words and bounds as a C++ module, `openferry` (`openlifa.openferry = "0.2.0"`), and the check of an implementation, `openferry.conformance` |
 | [tools/vectors.py](tools/vectors.py) | writes the vectors |
 
 An implementation: [oferry](https://github.com/luban-os/oferry).

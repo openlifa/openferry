@@ -42,6 +42,24 @@ namespace no {
 inline constexpr std::string_view unknown = "unknown", nobody = "nobody", full = "full", size = "size", ended = "ended", key = "key", away = "away", clock = "clock";
 }
 
+// As whom a node that came by a path for the bus is let in (§5.6), by its word for whom it comes: none, for the owner; else the
+// administrator of its system, or another agent there by its name.
+inline constexpr std::string_view as_admin = "admin", as_agent = "agent:";
+enum class Seat : std::uint8_t { none, owner, admin, guest };
+struct Host {
+    std::string_view             self;
+    std::span<const std::string> nodes;              // of its domain
+    std::string_view             admin;              // the node whose administrator looks after the others; empty: none does
+    bool                         lets { false };     // the owner's other nodes do here what the owner may
+    bool                         keeps { false };    // its own administrator alone looks after it
+};
+constexpr Seat seat(const Host& at, std::string_view node, std::string_view as) {
+    if (node == at.self || !std::ranges::contains(at.nodes, node)) return Seat::none;
+    if (as == as_admin && node == at.admin) return at.keeps ? Seat::none : Seat::admin;
+    if (!at.lets || (!as.empty() && as != as_admin && (!as.starts_with(as_agent) || as.size() == as_agent.size()))) return Seat::none;
+    return as.empty() ? Seat::owner : Seat::guest;
+}
+
 inline constexpr milliseconds alive = std::chrono::seconds{60}, gone = std::chrono::seconds{180};    // one that waits (§6.4)
 inline constexpr int          turns = 2;                                                            // a question for a card (§6.3)
 

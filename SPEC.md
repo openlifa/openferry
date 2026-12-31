@@ -31,6 +31,11 @@ follows; `nodes`, an array of names; `secret`, 32 bytes as hexadecimal digits, a
 the nodes it names and to nobody else, sealed. Which nodes are of one domain is never told outside it, and neither is
 that a node is of one.
 
+It MAY name two of its `nodes` for more. `admin`: the node whose administrator, the one that looks after a system from day to
+day, looks after the others as well (§5.6). `primary`: the node that is taken where one is to be chosen and nobody said which,
+as for a copy of something; it has no right that the others have not. A name that is not in `nodes` counts as none, and a reader
+that knows neither member keeps to all else.
+
 2.4 From where a node is on a network nothing follows about trust.
 
 ## 3. What a card says
@@ -111,6 +116,18 @@ trusted with more than whoever reads letters (§12). So the stream after the ans
 (§5.2), between the two programs that speak openbus, and is openbus from then on. The `body` of the two statements there has
 `for`: `"bus"` as well. A statement that has it proves nothing in a path as such, and one that does not proves nothing
 here: `other`. Whoever signs for a node signs one with `for` only for the program that is meant.
+
+For whom a node comes is in the statement of whoever opened that path, as `as` in its `body`: `admin` for the administrator of its
+system, `agent:<name>` for another agent there; without it for a person, the owner. The node that is come to decides by what it knows
+itself, and lets in nobody else:
+
+| comes, from a node of the same domain | is let in | as |
+|---|---|---|
+| the owner | where the owner said of this node that their others may do there what they may | the owner |
+| the administrator of the node that `admin` names (§2.3) | unless the owner said that this node keeps its own | its own administrator |
+| another agent, or the administrator of another node | where the owner would be | a guest: with the rights of nobody |
+
+Whoever is there because of the domain's statement MUST be shown out within a second of a later one that says otherwise.
 
 5.7 A node may be reached in several ways: at each of its addresses, and through each node that both reach. One that does not
 answer says nothing for long. So the next SHOULD be begun a moment after the one before it (a quarter of a second), and the
@@ -255,7 +272,7 @@ name of the one that used it.
 
 `openferry.conformance` holds an implementation to [the vectors](vectors.jsonl): the lines of letters (§4), what a card says
 of reaching somebody (§3), what a `path` statement proves (§5.3), the way of a letter (§9), whom a node forgets (§8.2),
-datagrams (§10), the digits of a pairing (§10.7) and who stays (§10.8). The handshake is held by the vectors of Noise. `tools/vectors.py` writes ours and shares no code with an
+datagrams (§10), the digits of a pairing (§10.7), who stays (§10.8) and as whom one that came is let in (§5.6). The handshake is held by the vectors of Noise. `tools/vectors.py` writes ours and shares no code with an
 implementation.
 
 ## 12. Security considerations

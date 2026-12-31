@@ -53,6 +53,16 @@ def stays(one, other):
     return 'one' if first else 'other' if second else 'neither'
 
 
+def seat(me, nodes, admin, lets, keeps, node, by):
+    if node == me or node not in nodes:
+        return 'none'
+    if by == 'admin' and node == admin:
+        return 'none' if keeps else 'admin'
+    if not lets or not (by in ('', 'admin') or (by.startswith('agent:') and by != 'agent:')):
+        return 'none'
+    return 'guest' if by else 'owner'
+
+
 def carried(value):
     return 'openferry:' + base64.urlsafe_b64encode(value if isinstance(value, bytes) else text(value).encode()).decode().rstrip('=')
 
@@ -195,6 +205,15 @@ def vectors():
                            ('its-owner-is-elsewhere', (small, 0, 0, 5), (great, 1, 1, 6)), ('longer', (small, 1, 1, 5), (great, 1, 1, 6)), ('longer-is-the-first', (great, 1, 1, 7), (small, 1, 1, 6)),
                            ('at-once', (great, 1, 1, 6), (small, 1, 1, 6)), ('neither-has-a-key', (small, 0, 1, 5), (great, 0, 1, 6))):
         case('stays.' + id, 'stays', stays(one, other), text=' '.join(str(x) for x in (*one, *other)))
+    me, other, third = name('one'), name('two'), name('three')
+    for id, admin, lets, keeps, node, by in (
+            ('owner', '', 1, 0, other, ''), ('owner-where-nobody-is-let-in', '', 0, 0, other, ''), ('a-stranger', '', 1, 0, third, ''), ('itself', '', 1, 0, me, ''),
+            ('admin-of-no-domain', '', 0, 0, other, 'admin'), ('admin', other, 0, 0, other, 'admin'), ('admin-where-the-owner-is-let-in', other, 1, 0, other, 'admin'), ('admin-of-one-that-keeps-its-own', other, 1, 1, other, 'admin'),
+            ('admin-of-another-node', me, 0, 0, other, 'admin'), ('admin-of-another-node-as-a-guest', me, 1, 0, other, 'admin'), ('owner-at-the-node-of-the-admin', other, 0, 0, other, ''),
+            ('agent', other, 0, 0, other, 'agent:dev'), ('agent-as-a-guest', other, 1, 0, other, 'agent:dev'), ('agent-that-says-it-is-the-admin', other, 1, 0, other, 'agent:admin'), ('agent-without-a-name', '', 1, 0, other, 'agent:'),
+            ('somebody-else', '', 1, 0, other, 'person')):
+        given = (me, f'{me} {other}', admin, lets, keeps, node, by)
+        case('seat.' + id, 'seat', seat(me, (me, other), admin, lets, keeps, node, by), text='|'.join(str(x) for x in given))
     made = {'node': name('one'), 'at': ['192.168.1.10:7411', '[fe80::1]:7411'], 'secret': shared.hex(), 'until': T + 5 * MINUTE}
     line = lambda id, expected, value: case('line.' + id, 'line', expected, text=value if isinstance(value, str) else carried(value), now=T)
     line('good', f"{made['node']}|{' '.join(made['at'])}|{made['secret']}|{made['until']}", made)

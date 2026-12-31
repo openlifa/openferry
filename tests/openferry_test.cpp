@@ -81,6 +81,10 @@ struct Knows final : Implementation {
         const auto text = next();
         return text == "one" ? openferry::Stays::one : text == "other" ? openferry::Stays::other : openferry::Stays::neither;
     }
+    openferry::Seat seat(const openferry::Host&, std::string_view, std::string_view) override {
+        const auto text = next();
+        return text == "owner" ? openferry::Seat::owner : text == "admin" ? openferry::Seat::admin : text == "guest" ? openferry::Seat::guest : openferry::Seat::none;
+    }
 };
 
 }  // namespace
@@ -112,7 +116,7 @@ UTest Openferry__TheCheckHoldsWhatItSays{"Openferry.TheCheckHoldsWhatItSays", []
 }};
 
 UTest Openferry__TheCheckFindsWhatIsWrong{"Openferry.TheCheckFindsWhatIsWrong", [] {
-    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411", "hears.7411-and-asks", "pairs.good", "digits.0", "line.good", "line.ended", "stays.longer"}) {
+    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411", "hears.7411-and-asks", "pairs.good", "digits.0", "line.good", "line.ended", "stays.longer", "seat.owner", "seat.admin"}) {
         Knows knows;
         knows.wrong = id;
         const auto report = check(knows);

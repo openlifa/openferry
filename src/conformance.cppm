@@ -60,6 +60,8 @@ public:
     virtual Result<Carried> line(std::string_view text, std::int64_t now) = 0;
     // Whose owner is that of both (§10.8).
     virtual Stays stays(const Pairs& one, const Pairs& other) = 0;
+    // As whom a node is let in that says for whom it comes (§5.6).
+    virtual Seat seat(const Host& at, std::string_view node, std::string_view as) = 0;
 };
 
 struct Report {
@@ -156,6 +158,13 @@ std::string answer(Implementation& it, const Vector& v) {
         };
         constexpr std::string_view names[] = {"one", "other", "neither"};
         return std::string{names[std::to_underlying(it.stays(is(0), is(4)))]};
+    }
+    if (v.what == "seat") {
+        // `self|nodes|admin|lets|keeps|node|as`
+        const auto of    = parts_of(v.text, '|');
+        const auto nodes = parts_of(of.at(1));
+        constexpr std::string_view names[] = {"none", "owner", "admin", "guest"};
+        return std::string{names[std::to_underlying(it.seat({.self = of[0], .nodes = nodes, .admin = of.at(2), .lets = of.at(3) == "1", .keeps = of.at(4) == "1"}, of.at(5), of.size() > 6 ? of[6] : std::string{}))]};
     }
     if (v.what == "line") {
         const auto r = it.line(v.text, v.now);
