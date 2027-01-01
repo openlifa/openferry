@@ -73,7 +73,7 @@ def keys(which, said, made):
     if which < 2:
         secret = expanded(hmac.new(b'openferry/0.1', said, hashlib.sha256).digest(), labels[which])
     else:
-        secret = expanded(hmac.new(said, made, hashlib.sha256).digest(), labels[min(which, 4)])
+        secret = expanded(hmac.new(said, made, hashlib.sha256).digest(), labels[4 if which == 6 else which])
     if which == 6:
         secret = expanded(secret, b'next')
     return expanded(secret, b'key') + expanded(secret, b'iv')[:12] + expanded(secret, b'head')
