@@ -60,6 +60,16 @@ public:
     virtual Result<Carried> line(std::string_view text, std::int64_t now) = 0;
     // Whose owner is that of both (§10.8).
     virtual Stays stays(const Pairs& one, const Pairs& other) = 0;
+    // As whom a node is let in that says for whom it comes (§5.6).
+    virtual Seat seat(const Host& at, std::string_view node, std::string_view as) = 0;
+    // Of the secret `which` names (§5.8), in the order of `openferry::secrets`, and 6: that after a key update of `opens then`: the key, the start
+    // of the nonces and the key of the headers, one after another; and with 7 the secret of the connection's checks, its 32 bytes alone. `said`: the
+    // connection's first name, for the first level; `made`: by X25519.
+    virtual std::string keys(int which, std::string_view said, std::string_view made) = 0;
+    // The token of a path (§5.11).
+    virtual std::string token(std::span<const unsigned char, 32> shared, std::span<const unsigned char, 32> hash) = 0;
+    // What is answered to a datagram from `from` (§5.9, §5.10), by a node that knows no secret or this one; empty: nothing.
+    virtual std::string stun(std::string_view datagram, std::string_view from, std::string_view secret) = 0;
 };
 
 struct Report {
@@ -156,6 +166,20 @@ std::string answer(Implementation& it, const Vector& v) {
         };
         constexpr std::string_view names[] = {"one", "other", "neither"};
         return std::string{names[std::to_underlying(it.stays(is(0), is(4)))]};
+    }
+    if (v.what == "keys") return hex_of(it.keys(static_cast<int>(v.now), bytes_of(v.text), bytes_of(v.key)));
+    if (v.what == "token") return hex_of(it.token(bytes<32>(v.key), bytes<32>(v.text)));
+    if (v.what == "stun") {
+        const auto of   = parts_of(v.text);
+        const auto back = it.stun(bytes_of(of.at(0)), of.at(1), v.key);
+        return back.empty() ? "nobody" : hex_of(back);
+    }
+    if (v.what == "seat") {
+        // `self|nodes|admin|lets|keeps|node|as`
+        const auto of    = parts_of(v.text, '|');
+        const auto nodes = parts_of(of.at(1));
+        constexpr std::string_view names[] = {"none", "owner", "admin", "guest"};
+        return std::string{names[std::to_underlying(it.seat({.self = of[0], .nodes = nodes, .admin = of.at(2), .lets = of.at(3) == "1", .keeps = of.at(4) == "1"}, of.at(5), of.size() > 6 ? of[6] : std::string{}))]};
     }
     if (v.what == "line") {
         const auto r = it.line(v.text, v.now);

@@ -7,13 +7,13 @@ A standard of [OpenLifa](https://github.com/openlifa), beneath [openanet](https:
 nothing but [openself](https://github.com/openlifa/openself), whose signed statements it carries.
 
 [![CI](https://github.com/openlifa/openferry/actions/workflows/ci.yml/badge.svg)](https://github.com/openlifa/openferry/actions/workflows/ci.yml)
-[![spec](https://img.shields.io/badge/spec-0.1%20draft-blue)](SPEC.md)
+[![spec](https://img.shields.io/badge/spec-0.2%20draft-blue)](SPEC.md)
 [![code](https://img.shields.io/badge/code-Apache--2.0-green)](LICENSE)
 [![text](https://img.shields.io/badge/text-CC%20BY--SA%204.0-lightgrey)](LICENSE-SPEC)
 
 ```
  one's node ──► a node that keeps letters for the other ◄── the other's node, when it is there
-     └──────────────── or a path, direct or through a node both reach ────────────────┘
+     └──────── or a path: direct, over TCP or datagrams, or through a node both reach ────────┘
 ```
 
 Every node is a whole network: one computer alone, a home, an office, a rented server. There is no list of all, no node
@@ -21,9 +21,9 @@ everybody begins with, and none that has to be there. Who carries a letter sees 
 
 | Path | What it holds |
 |---|---|
-| [SPEC.md](SPEC.md) | the specification (normative): nodes, letters, paths, relays, contacts, finding one's own on a link |
+| [SPEC.md](SPEC.md) | the specification (normative): nodes, letters, paths over TCP, datagrams and relays, contacts, finding one's own on a link |
 | [vectors.jsonl](vectors.jsonl) | what is given and what is to come of it, for an implementation in any language |
-| [src/](src/) | the words and bounds as a C++ module, `openferry` (`openlifa.openferry = "0.1.1"`), and the check of an implementation, `openferry.conformance` |
+| [src/](src/) | the words and bounds as a C++ module, `openferry` (`openlifa.openferry = "0.2.0"`), and the check of an implementation, `openferry.conformance` |
 | [tools/vectors.py](tools/vectors.py) | writes the vectors |
 
 An implementation: [oferry](https://github.com/luban-os/oferry).
