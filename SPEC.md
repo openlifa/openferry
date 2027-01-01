@@ -13,6 +13,10 @@ its receiver looks, never that somebody read it: that, the receiver says.
 
 One node alone needs none of it.
 
+Version 0.2 adds datagrams, direct ways and a path that goes on over another stream (5.8 to 5.11), and who administers the nodes of one
+owner (2.3). Nothing that was there changed, so what nodes say of their version to each other, and the words keys are derived with, stay
+`0.1`.
+
 ## 2. Nodes
 
 2.1 A *node* is one installation of a system, a subject of openself of the kind `node`. A computer that is let to a hundred
