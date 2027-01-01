@@ -129,6 +129,9 @@ itself, and lets in nobody else:
 
 Whoever is there because of the domain's statement MUST be shown out within a second of a later one that says otherwise.
 
+A node MAY hear the owner at another of its nodes that it does not let in, to ask its own person about one thing, as for a device that is
+there (openhal 3.13). Nothing else is offered on that path, and what is not offered is answered with why.
+
 5.7 A node may be reached in several ways: at each of its addresses, and through each node that both reach. One that does not
 answer says nothing for long. So the next SHOULD be begun a moment after the one before it (a quarter of a second), and the
 first whose handshake proves the name is the one that is used; one that did not answer lately comes after the others.
