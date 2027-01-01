@@ -5,7 +5,7 @@ language, and into src/vectors.cppm, for `openferry.conformance`; --check: says 
 What is to come of each is worked out here by the rules of the specification, written once more and sharing no code with an
 implementation; beside the cases with a name there are many made by chance, from a fixed beginning.
 """
-import base64, hashlib, hmac, json, pathlib, random, sys
+import base64, hashlib, hmac, ipaddress, json, pathlib, random, sys
 
 T, MINUTE = 1_790_000_000_000, 60_000
 HOUR, DAY = 60 * MINUTE, 24 * 60 * MINUTE
@@ -61,6 +61,80 @@ def seat(me, nodes, admin, lets, keeps, node, by):
     if not lets or not (by in ('', 'admin') or (by.startswith('agent:') and by != 'agent:')):
         return 'none'
     return 'guest' if by else 'owner'
+
+
+def expanded(secret, label):
+    return hmac.new(secret, label + b'\x01', hashlib.sha256).digest()
+
+
+# The key, the start of the nonces and the key of the headers of the secret `which` names (§5.8).
+def keys(which, said, made):
+    labels = [b'opens first', b'answers first', b'opens meeting', b'answers meeting', b'opens then', b'answers then']
+    if which < 2:
+        secret = expanded(hmac.new(b'openferry/0.1', said, hashlib.sha256).digest(), labels[which])
+    else:
+        secret = expanded(hmac.new(said, made, hashlib.sha256).digest(), labels[min(which, 4)])
+    if which == 6:
+        secret = expanded(secret, b'next')
+    return expanded(secret, b'key') + expanded(secret, b'iv')[:12] + expanded(secret, b'head')
+
+
+def token(shared, transcript):
+    return hmac.new(shared, b'openferry move\n' + transcript, hashlib.sha256).digest()
+
+
+COOKIE = (0x2112A442).to_bytes(4, 'big')
+
+
+def attribute(kind, value):
+    return kind.to_bytes(2, 'big') + len(value).to_bytes(2, 'big') + value + bytes(-len(value) % 4)
+
+
+def message(kind, ident, attributes):
+    return kind.to_bytes(2, 'big') + len(attributes).to_bytes(2, 'big') + COOKIE + ident + attributes
+
+
+def signed(kind, ident, attributes, password):
+    covered = message(kind, ident, attributes)
+    covered = covered[:2] + (len(attributes) + 36).to_bytes(2, 'big') + covered[4:]
+    return message(kind, ident, attributes + attribute(0x001C, hmac.new(password.encode(), covered, hashlib.sha256).digest()))
+
+
+def username(password):
+    return hashlib.sha256(password.encode()).hexdigest()[:32]
+
+
+def binding(ident, password=None, name=None):
+    if password is None:
+        return message(0x0001, ident, attribute(0x8022, b'openferry, asking for its address'))
+    return signed(0x0001, ident, attribute(0x0006, (name or username(password)).encode()), password)
+
+
+# What is answered to a datagram from `at`, port (§5.9, §5.10).
+def answered(datagram, at, port, password):
+    if len(datagram) < 20 or len(datagram) % 4 or datagram[:2] != b'\0\1' or datagram[4:8] != COOKIE or int.from_bytes(datagram[2:4], 'big') != len(datagram) - 20:
+        return None
+    found, where = {}, 20
+    while where < len(datagram):
+        kind, size = int.from_bytes(datagram[where:where + 2], 'big'), int.from_bytes(datagram[where + 2:where + 4], 'big')
+        if where + 4 + size > len(datagram):
+            return None
+        found[kind] = (where, datagram[where + 4:where + 4 + size])
+        where += 4 + size + (-size % 4)
+    ident = datagram[8:20]
+    if password:
+        if found.get(0x0006, (0, b''))[1] != username(password).encode() or 0x001C not in found:
+            return None
+        start = found[0x001C][0]
+        if signed(0x0001, ident, datagram[20:start], password) != datagram[:start + 36]:
+            return None
+    elif 0x0006 in found:
+        return None
+    address = ipaddress.ip_address(at).packed
+    mask = COOKIE + ident
+    mapped = bytes([0, 1 if len(address) == 4 else 2]) + (port ^ 0x2112).to_bytes(2, 'big') + bytes(a ^ m for a, m in zip(address, mask))
+    out = signed(0x0101, ident, attribute(0x0020, mapped), password) if password else message(0x0101, ident, attribute(0x0020, mapped))
+    return out if len(out) <= len(datagram) else None
 
 
 def carried(value):
@@ -222,6 +296,35 @@ def vectors():
     line('for-longer-than-one-is', '!late', {**made, 'until': T + DAY})
     for id, value in (('no-node', {**made, 'node': 'one'}), ('no-secret', {**made, 'secret': shared.hex()[:-2]}), ('nowhere', {**made, 'at': []}), ('no-object', b'[]'), ('no-line', 'https://example.org'), ('no-base64', 'openferry:{}')):
         line(id, '!malformed', value)
+    for which in range(7):
+        said = hashlib.sha256(f'openferry vectors: said {which}'.encode()).digest()[:12 if which < 2 else 32] + (b'' if which < 2 else bytes(range(100)))
+        made = b'' if which < 2 else hashlib.sha256(f'openferry vectors: made {which}'.encode()).digest()
+        case(f'keys.{which}', 'keys', keys(which, said, made).hex(), text=said.hex(), key=made.hex(), now=which)
+    for i in range(3):
+        shared, transcript = (hashlib.sha256(f'openferry vectors: {w} {i}'.encode()).digest() for w in ('shared', 'transcript'))
+        case(f'token.{i}', 'token', token(shared, transcript).hex(), key=shared.hex(), text=transcript.hex())
+    password, ident = hashlib.sha256(b'openferry vectors: check').hexdigest(), bytes(range(1, 13))
+
+    def stun(id, datagram, at='192.0.2.7', port=4000, known=''):
+        back = answered(datagram, at, port, known)
+        where = f'[{at}]:{port}' if ':' in at else f'{at}:{port}'
+        case('stun.' + id, 'stun', back.hex() if back else 'nobody', key=known, text=f'{datagram.hex()} {where}')
+
+    plain, keyed = binding(ident), binding(ident, password)
+    stun('asks-where-it-is', plain)
+    stun('asks-where-it-is-by-ipv6', plain, '2001:db8::7', 65535)
+    stun('a-check', keyed, known=password)
+    stun('a-check-by-ipv6', keyed, '2001:db8::7', 7411, password)
+    stun('a-check-of-another-secret', binding(ident, password + '0'), known=password)
+    stun('a-check-with-another-name', binding(ident, password, username(password + '0')), known=password)
+    stun('a-check-that-was-changed', keyed[:30] + bytes([keyed[30] ^ 1]) + keyed[31:], known=password)
+    stun('a-check-of-what-is-not-known', keyed)
+    stun('without-a-check-where-one-is-wanted', plain, known=password)
+    stun('shorter-than-its-answer', message(0x0001, ident, b''))
+    stun('an-answer', message(0x0101, ident, attribute(0x8022, b'openferry, asking for its address')))
+    stun('another-cookie', plain[:4] + bytes(4) + plain[8:])
+    stun('cut', plain[:-4])
+    stun('says-more-than-there-is', message(0x0001, ident, attribute(0x8022, b'x' * 40)[:-8]))
     return out
 
 

@@ -49,7 +49,8 @@ A card (openself §5) that can be written to has these members:
 | `at` | of a node: `[{"by": …, "to": …}, …]`, in the order they are tried | MAY |
 
 `by` is `tcp`, with `to` a `<host>:<port>`: an IPv4 address, an IPv6 address in brackets, or a name of the DNS. A reader
-passes over a `by` it does not know: that is how another way of reaching somebody is added.
+passes over a `by` it does not know: that is how another way of reaching somebody is added. A node that takes datagrams
+(§5.8) takes them at the same ports as it takes connections.
 
 3.1 The `seal` key SHOULD be another every few days; the one before is kept until the letters that were sealed with it have
 ended, and then destroyed. The last one of a subject that is away for long stays until there is another.
@@ -87,8 +88,9 @@ the subject the letter was to, is dropped.
 ## 5. Paths
 
 5.1 A **path** is a reliable, ordered stream of bytes in both directions between two nodes, each of which proved its name to
-the other. What it is made of is not known above it. There are two kinds: *direct*, a TCP connection to an `at` of the
-other's card, and *relayed*, through a node both reach (§7).
+the other. What it is made of is not known above it, and may change while it is used (§5.11). It is *direct*, over a TCP
+connection to an `at` of the other's card or over a stream of a connection of datagrams (§5.8), or *relayed*, through a
+node both reach (§7).
 
 5.2 It is opened by the handshake `Noise_XX_25519_ChaChaPoly_SHA256` ([Noise](https://noiseprotocol.org/noise.html)) with
 the prologue `openferry/0.1`, whoever opens it being the initiator. Each message is preceded by its length in two bytes,
@@ -107,8 +109,8 @@ clocks are apart, which neither would be told otherwise.
 5.4 What follows are Noise transport messages, each preceded by its length likewise. Their payloads joined are the stream.
 
 5.5 One path is for one thing. The first line says what: `{"for": …}`; the answer is a line, `{"ok": true}` or
-`{"no": <why>}`. `for` is `letters`, `wait`, `relay`, `relayed`, `content`, `bus` or `pair` (§10.5); another is answered
-`{"no": "unknown"}`.
+`{"no": <why>}`. `for` is `letters`, `wait`, `relay`, `relayed`, `content`, `bus`, `pair` (§10.5) or `direct` (§5.10);
+another is answered `{"no": "unknown"}`.
 Where a better path can be had, what comes next goes over it, and what is under way ends where it began.
 
 5.6 What follows `{"for": "bus"}` is openbus, by which one node uses what another offers it. That is for a program that is
@@ -134,7 +136,62 @@ there (openhal 3.13). Nothing else is offered on that path, and what is not offe
 
 5.7 A node may be reached in several ways: at each of its addresses, and through each node that both reach. One that does not
 answer says nothing for long. So the next SHOULD be begun a moment after the one before it (a quarter of a second), and the
-first whose handshake proves the name is the one that is used; one that did not answer lately comes after the others.
+first whose handshake proves the name is the one that is used; one that did not answer lately comes after the others. A
+stream of a connection of datagrams to the node, where there is one, is one of the ways, after its addresses.
+
+### Datagrams
+
+5.8 Where no TCP connection can be made, two nodes may carry paths over datagrams. A *connection of datagrams* is QUIC
+(RFC 9000, its packets protected as RFC 9001 says for ChaCha20-Poly1305 and ChaCha20 header protection, its losses and
+its congestion as RFC 9002 says) with another handshake than TLS: its version is `0x4f465931`, which stands in the
+version field of every packet with a long header; the protection of a packet is computed with 1 in that field. Each
+bidirectional stream carries what a TCP connection would: a path (§5.2), or one that goes on (§5.11). Who is at the
+other end of a connection is proved by nothing but the paths on its streams.
+
+The secret of an Initial packet is HKDF-Expand(HKDF-Extract(`openferry/0.1`, *name*), *label*, 32), with HKDF of SHA-256,
+where *name* is the destination connection ID of the first packet of whoever opens and *label* `opens first` or
+`answers first`, of the direction. At the Initial level whoever opens sends two bytes of length, the higher first, and then
+its X25519 key and its transport parameters (RFC 9000 §18); whoever answers sends its X25519 key. The secrets of the
+other levels are HKDF-Expand(HKDF-Extract(*said*, X25519(own, other)), *label*, 32), where *said* is all that whoever
+opened sent, with its length, followed by the key of whoever answers, and *label* `opens meeting` and `answers meeting`
+for the Handshake level, `opens then` and `answers then` for 1-RTT. At the Handshake level whoever answers sends two bytes
+of length and its transport parameters, and whoever opens `ok`, after which the answerer confirms the handshake
+(`HANDSHAKE_DONE`). Of each secret, the key is HKDF-Expand(secret, `key`, 32), the start of the nonces the first 12 bytes
+of HKDF-Expand(secret, `iv`, 32), and the key of the headers HKDF-Expand(secret, `head`, 32); after a key update
+(RFC 9001 §6) the secret is HKDF-Expand(secret, `next`, 32). No side sends more than 600 bytes of handshake at a level.
+
+5.9 A node that others come to answers, at the ports it takes datagrams at, a Binding request of STUN (RFC 8489) that
+has no `USERNAME` with an `XOR-MAPPED-ADDRESS`, never with more bytes than it got, and keeps nothing of it. A first byte
+below 4 tells such a datagram from one of QUIC (RFC 9443). By this a node learns at which address and port others see
+the socket it sends from; its request is long enough to be answered, for which a `SOFTWARE` attribute will do.
+
+5.10 Two nodes whose path is relayed may find a direct way. Whoever opened that path opens another through the same node
+and says `{"for": "direct", "at": [<address>:<port>, …], "secret": <64 hexadecimal digits>}`; the other answers
+`{"ok": true, "at": […]}`, or `{"no": "unknown"}` where it does not do this, or `{"no": "full"}` where one with the same
+node is being tried already. `at` is where each may be reached by datagrams: what others see (§5.9), asked of the node
+that relays and of those where it waits, and the addresses it knows it has. A node says them only to one that it lets
+know where it is; where nothing else is said, those of its domain.
+
+Both then send Binding requests to the addresses of the other, each with `USERNAME` the first 32 hexadecimal digits of
+SHA-256 of the secret, as text, and `MESSAGE-INTEGRITY-SHA256` with that text as the password (a short-term credential).
+Whoever gets one that is good answers it with a success response of the same integrity, and sends a request of its own to
+where it came from, which may be another port than was said. Of the addresses it was told at most 8 are taken, and as many
+again that checks showed; each is sent at most 7 requests, twice as long apart from 100 ms, up to 1.6 seconds, for at
+most 4 seconds. Whoever opened uses
+the first address that answers: it makes a connection of datagrams there. Where none answers, and where anything else
+fails, the relayed path stays as it is. A connection that carries a path and is silent for 8 seconds is sought again the
+same way, for a router may have given one of the two another address: each sends from then on to where the other
+answered.
+
+5.11 Where whoever opened a relayed path has a connection of datagrams to the other, the path goes on over a new stream
+of it. That stream begins with two zero bytes, which no handshake begins with, and the 32 bytes of the path's token:
+HMAC-SHA256, with the key X25519(own static key of Noise, the other's), over `openferry move`, a line feed, and the hash
+of the path's handshake. Only the two can make it: whoever relayed saw the handshake and neither private key. Whoever is
+come to answers with two zero bytes where it has a path with this token that did not go on yet, and whoever opened the
+stream says two zero bytes as well. From then on each says what follows over the new stream: it sends one Noise transport
+message with an empty payload over the old one, and nothing more there. The other reads the old stream up to that
+message and the new one from then on; the nonces go on, so nothing is lost or read twice without the path ending. The
+old stream is ended once both directions have left it, and whoever relayed sees it end.
 
 ## 6. Letters over a path
 
@@ -174,7 +231,8 @@ they send, and nothing else.
 
 7.3 To relay costs what it carries. A node relays for its domain; for others where its owner said so.
 
-7.4 A path that goes over a relay and one that will be made another way are the same to all above them.
+7.4 A path that goes over a relay and one that is made another way are the same to all above them, and one may become the
+other (§5.11).
 
 ## 8. Contacts
 
@@ -274,8 +332,10 @@ name of the one that used it.
 ## 11. Conformance
 
 `openferry.conformance` holds an implementation to [the vectors](vectors.jsonl): the lines of letters (§4), what a card says
-of reaching somebody (§3), what a `path` statement proves (§5.3), the way of a letter (§9), whom a node forgets (§8.2),
-datagrams (§10), the digits of a pairing (§10.7), who stays (§10.8) and as whom one that came is let in (§5.6). The handshake is held by the vectors of Noise. `tools/vectors.py` writes ours and shares no code with an
+of reaching somebody (§3), what a `path` statement proves (§5.3), the keys of a connection of datagrams (§5.8), the answers
+of STUN (§5.9, §5.10), the token of a path (§5.11), the way of a letter (§9), whom a node forgets (§8.2), datagrams on a link
+(§10), the digits of a pairing (§10.7), who stays (§10.8) and as whom one that came is let in (§5.6). The handshake is held by
+the vectors of Noise. `tools/vectors.py` writes ours and shares no code with an
 implementation.
 
 ## 12. Security considerations
@@ -287,4 +347,17 @@ implementation.
   yes to digits they did not compare takes in whoever is there.
 - A node reads bytes of strangers. It SHOULD run with no key of a subject and no file of its owner: who signs and who
   opens letters is another program.
+- The handshake of a connection of datagrams proves nobody (§5.8). Whoever is on its way may stand between its ends, and
+  then learns what it would of a TCP connection: each stream carries a path that proves both names and that it cannot read
+  or change, and a token it cannot make. It can end the connection, and keep two from finding one another.
+- A relay learns that two try a direct way only by the size and time of what it carries: the addresses, the secret and
+  the token are inside the path. It can refuse to relay, which leaves them with no way.
+- Whoever sends datagrams under an address that is not its own gets nothing bigger sent there: an answer of STUN is no longer
+  than its request (§5.9), and QUIC sends at most three times what it got to an address that has not answered (RFC 9000
+  §8.1). A node keeps a bounded number of connections that have not ended their handshake, and of those of one address.
+- Who asks for a direct way names addresses, which are sent checks. They go only for those a node lets know where it is,
+  one at a time for each, and are at most 112 small datagrams. A check is signed, so a replayed one is answered to where it came from
+  with no more bytes than it had, and an answer without the secret is not taken.
+- A direct way tells each where the other is, and what it was let know: a node that hides behind a relay from somebody does
+  not say it (§5.10).
 - To be told that something came costs its receiver: who may wake whom is not for this document.

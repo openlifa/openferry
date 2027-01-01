@@ -44,7 +44,8 @@ struct Knows final : Implementation {
     }
     Names way(const Way&) override { return parts(next(), ' '); }
     Names forgets(std::span<const Known>, std::size_t) override { return parts(next(), ' '); }
-    std::string says(std::span<const unsigned char, 32>, openferry::LinkSaid, std::span<const unsigned char, 8>) override {
+    // The bytes an answer says in hexadecimal digits.
+    std::string bytes() {
         const auto  text = next();
         std::string out;
         for (std::size_t i = 0; i + 1 < text.size(); i += 2) {
@@ -53,6 +54,14 @@ struct Knows final : Implementation {
             out += static_cast<char>(value);
         }
         return out;
+    }
+    std::string says(std::span<const unsigned char, 32>, openferry::LinkSaid, std::span<const unsigned char, 8>) override { return bytes(); }
+    std::string keys(int, std::string_view, std::string_view) override { return bytes(); }
+    std::string token(std::span<const unsigned char, 32>, std::span<const unsigned char, 32>) override { return bytes(); }
+    std::string stun(std::string_view, std::string_view, std::string_view) override {
+        if (openferry::vectors[at].expected != "nobody") return bytes();
+        static_cast<void>(next());
+        return {};
     }
     std::optional<openferry::LinkSaid> hears(std::span<const unsigned char, 32>, std::string_view) override {
         const auto          text = next();
@@ -116,7 +125,7 @@ UTest Openferry__TheCheckHoldsWhatItSays{"Openferry.TheCheckHoldsWhatItSays", []
 }};
 
 UTest Openferry__TheCheckFindsWhatIsWrong{"Openferry.TheCheckFindsWhatIsWrong", [] {
-    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411", "hears.7411-and-asks", "pairs.good", "digits.0", "line.good", "line.ended", "stays.longer", "seat.owner", "seat.admin"}) {
+    for (const auto* id : {"letter.good", "card.at", "path.good", "way.home-first", "forgets.too-many", "says.7411", "hears.7411", "hears.7411-and-asks", "pairs.good", "digits.0", "line.good", "line.ended", "stays.longer", "seat.owner", "seat.admin", "keys.0", "token.0", "stun.a-check", "stun.a-check-by-ipv6"}) {
         Knows knows;
         knows.wrong = id;
         const auto report = check(knows);

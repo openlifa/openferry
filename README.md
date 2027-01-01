@@ -13,7 +13,7 @@ nothing but [openself](https://github.com/openlifa/openself), whose signed state
 
 ```
  one's node ──► a node that keeps letters for the other ◄── the other's node, when it is there
-     └──────────────── or a path, direct or through a node both reach ────────────────┘
+     └──────── or a path: direct, over TCP or datagrams, or through a node both reach ────────┘
 ```
 
 Every node is a whole network: one computer alone, a home, an office, a rented server. There is no list of all, no node
@@ -21,7 +21,7 @@ everybody begins with, and none that has to be there. Who carries a letter sees 
 
 | Path | What it holds |
 |---|---|
-| [SPEC.md](SPEC.md) | the specification (normative): nodes, letters, paths, relays, contacts, finding one's own on a link |
+| [SPEC.md](SPEC.md) | the specification (normative): nodes, letters, paths over TCP, datagrams and relays, contacts, finding one's own on a link |
 | [vectors.jsonl](vectors.jsonl) | what is given and what is to come of it, for an implementation in any language |
 | [src/](src/) | the words and bounds as a C++ module, `openferry` (`openlifa.openferry = "0.2.0"`), and the check of an implementation, `openferry.conformance` |
 | [tools/vectors.py](tools/vectors.py) | writes the vectors |
