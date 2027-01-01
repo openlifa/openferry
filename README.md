@@ -7,7 +7,7 @@ A standard of [OpenLifa](https://github.com/openlifa), beneath [openanet](https:
 nothing but [openself](https://github.com/openlifa/openself), whose signed statements it carries.
 
 [![CI](https://github.com/openlifa/openferry/actions/workflows/ci.yml/badge.svg)](https://github.com/openlifa/openferry/actions/workflows/ci.yml)
-[![spec](https://img.shields.io/badge/spec-0.1%20draft-blue)](SPEC.md)
+[![spec](https://img.shields.io/badge/spec-0.2%20draft-blue)](SPEC.md)
 [![code](https://img.shields.io/badge/code-Apache--2.0-green)](LICENSE)
 [![text](https://img.shields.io/badge/text-CC%20BY--SA%204.0-lightgrey)](LICENSE-SPEC)
 

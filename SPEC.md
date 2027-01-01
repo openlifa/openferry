@@ -1,4 +1,4 @@
-# The openferry specification, version 0.1
+# The openferry specification, version 0.2
 
 Status: draft. This document is normative. The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
