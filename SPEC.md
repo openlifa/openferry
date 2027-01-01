@@ -355,6 +355,9 @@ implementation.
 - Whoever sends datagrams under an address that is not its own gets nothing bigger sent there: an answer of STUN is no longer
   than its request (§5.9), and QUIC sends at most three times what it got to an address that has not answered (RFC 9000
   §8.1). A node keeps a bounded number of connections that have not ended their handshake, and of those of one address.
+- A node follows the other to the address the newest good datagram of a connection came from (§5.8). Whoever copies datagrams on their way
+  and is quicker than they are turns what follows to another address, until one that was not copied arrives. It reads nothing of it, and
+  a connection that is turned so for good ends as one that is lost.
 - Who asks for a direct way names addresses, which are sent checks. They go only for those a node lets know where it is,
   one at a time for each, and are at most 112 small datagrams. A check is signed, so a replayed one is answered to where it came from
   with no more bytes than it had, and an answer without the secret is not taken.
