@@ -67,11 +67,13 @@ def expanded(secret, label):
     return hmac.new(secret, label + b'\x01', hashlib.sha256).digest()
 
 
-# The key, the start of the nonces and the key of the headers of the secret `which` names (§5.8).
+# The key, the start of the nonces and the key of the headers of the secret `which` names, and with 7 the secret of the checks (§5.8).
 def keys(which, said, made):
     labels = [b'opens first', b'answers first', b'opens meeting', b'answers meeting', b'opens then', b'answers then']
     if which < 2:
         secret = expanded(hmac.new(b'openferry/0.1', said, hashlib.sha256).digest(), labels[which])
+    elif which == 7:
+        return expanded(hmac.new(said, made, hashlib.sha256).digest(), b'asks')
     else:
         secret = expanded(hmac.new(said, made, hashlib.sha256).digest(), labels[4 if which == 6 else which])
     if which == 6:
@@ -296,7 +298,7 @@ def vectors():
     line('for-longer-than-one-is', '!late', {**made, 'until': T + DAY})
     for id, value in (('no-node', {**made, 'node': 'one'}), ('no-secret', {**made, 'secret': shared.hex()[:-2]}), ('nowhere', {**made, 'at': []}), ('no-object', b'[]'), ('no-line', 'https://example.org'), ('no-base64', 'openferry:{}')):
         line(id, '!malformed', value)
-    for which in range(7):
+    for which in range(8):
         said = hashlib.sha256(f'openferry vectors: said {which}'.encode()).digest()[:12 if which < 2 else 32] + (b'' if which < 2 else bytes(range(100)))
         made = b'' if which < 2 else hashlib.sha256(f'openferry vectors: made {which}'.encode()).digest()
         case(f'keys.{which}', 'keys', keys(which, said, made).hex(), text=said.hex(), key=made.hex(), now=which)

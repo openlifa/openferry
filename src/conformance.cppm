@@ -63,7 +63,8 @@ public:
     // As whom a node is let in that says for whom it comes (§5.6).
     virtual Seat seat(const Host& at, std::string_view node, std::string_view as) = 0;
     // Of the secret `which` names (§5.8), in the order of `openferry::secrets`, and 6: that after a key update of `opens then`: the key, the start
-    // of the nonces and the key of the headers, one after another. `said`: the connection's first name, for the first level; `made`: by X25519.
+    // of the nonces and the key of the headers, one after another; and with 7 the secret of the connection's checks, its 32 bytes alone. `said`: the
+    // connection's first name, for the first level; `made`: by X25519.
     virtual std::string keys(int which, std::string_view said, std::string_view made) = 0;
     // The token of a path (§5.11).
     virtual std::string token(std::span<const unsigned char, 32> shared, std::span<const unsigned char, 32> hash) = 0;

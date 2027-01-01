@@ -164,6 +164,12 @@ of length and its transport parameters, and whoever opens `ok`, after which the 
 of HKDF-Expand(secret, `iv`, 32), and the key of the headers HKDF-Expand(secret, `head`, 32); after a key update
 (RFC 9001 §6) the secret is HKDF-Expand(secret, `next`, 32). No side sends more than 600 bytes of handshake at a level.
 
+A router may give either end another address while a connection stands. A node that gets a packet of it with a short header
+that is good, from another address than it sends to, asks that address by a check (§5.10) whose secret is HKDF-Expand(the
+same extract as for the 1-RTT secrets, `asks`, 32) as 64 hexadecimal digits, and sends there once that answers. It sends
+such checks at most five times a second, and answers those of the other. A packet that is not good, and every one with a
+long header, changes nothing.
+
 5.9 A node that others come to answers, at the ports it takes datagrams at, a Binding request of STUN (RFC 8489) that
 has no `USERNAME` with an `XOR-MAPPED-ADDRESS`, never with more bytes than it got, and keeps nothing of it. A first byte
 below 4 tells such a datagram from one of QUIC (RFC 9443). By this a node learns at which address and port others see
@@ -358,10 +364,11 @@ implementation.
   the token are inside the path. It can refuse to relay, which leaves them with no way.
 - Whoever sends datagrams under an address that is not its own gets nothing bigger sent there: an answer of STUN is no longer
   than its request (§5.9), and QUIC sends at most three times what it got to an address that has not answered (RFC 9000
-  §8.1). A node keeps a bounded number of connections that have not ended their handshake, and of those of one address.
-- A node follows the other to the address the newest good datagram of a connection came from (§5.8). Whoever copies datagrams on their way
-  and is quicker than they are turns what follows to another address, until one that was not copied arrives. It reads nothing of it, and
-  a connection that is turned so for good ends as one that is lost.
+  §8.1). A node keeps a bounded number of connections that have not ended their handshake, and of those of one address; for one more it
+  lets the oldest go, so that whoever fills them shuts nobody out without sending all the time.
+- A node follows the other to another address once that has answered a check of the connection (§5.8): neither a copied datagram nor
+  whoever is at the other end turns what it sends to somebody who did not ask for it. Whoever is between the two and passes on both the
+  datagrams and the check stays between them. It reads nothing, as before.
 - Who asks for a direct way names addresses, which are sent checks. They go only for those a node lets know where it is,
   one at a time for each, and are at most 112 small datagrams. A check is signed, so a replayed one is answered to where it came from
   with no more bytes than it had, and an answer without the secret is not taken.

@@ -38,10 +38,10 @@ constexpr std::optional<For> path_for(std::string_view word) {
 }
 
 // Datagrams (§5.8): the version of QUIC whose handshake is the one of that section; the labels of the secrets of its two directions at its three
-// levels, of the parts of a secret, and of the secret after a key update.
+// levels, of the parts of a secret, of the secret after a key update, and of that by which a connection asks another address.
 inline constexpr std::uint32_t    datagrams = 0x4f46'5931;
 inline constexpr std::string_view secrets[] = {"opens first", "answers first", "opens meeting", "answers meeting", "opens then", "answers then"};
-inline constexpr std::string_view key_seals = "key", key_iv = "iv", key_head = "head", key_next = "next";
+inline constexpr std::string_view key_seals = "key", key_iv = "iv", key_head = "head", key_next = "next", key_asks = "asks";
 
 // Direct ways between two nodes (§5.10): at most so many addresses of the other are tried, each so often, for so long.
 inline constexpr std::size_t  addresses = 8;
