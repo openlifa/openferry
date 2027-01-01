@@ -29,13 +29,27 @@ inline constexpr milliseconds kept    = std::chrono::days{14};
 inline constexpr std::string_view handshake = "Noise_XX_25519_ChaChaPoly_SHA256", prologue = "openferry/0.1";
 inline constexpr milliseconds     proves    = std::chrono::days{1};    // a statement of kind `path`, at most
 inline constexpr milliseconds     later     = milliseconds{250};       // another way is begun after one that says nothing (§5.7)
-enum class For : std::uint8_t { letters, wait, relay, relayed, content, bus, pair };
-inline constexpr std::string_view fors[] = {"letters", "wait", "relay", "relayed", "content", "bus", "pair"};
+enum class For : std::uint8_t { letters, wait, relay, relayed, content, bus, pair, direct };
+inline constexpr std::string_view fors[] = {"letters", "wait", "relay", "relayed", "content", "bus", "pair", "direct"};
 constexpr std::string_view name_of(For f) { return fors[std::to_underlying(f)]; }
 constexpr std::optional<For> path_for(std::string_view word) {
     const auto at = std::ranges::find(fors, word);
     return at == std::end(fors) ? std::nullopt : std::optional{static_cast<For>(at - std::begin(fors))};
 }
+
+// Datagrams (§5.8): the version of QUIC whose handshake is the one of that section; the labels of the secrets of its two directions at its three
+// levels, of the parts of a secret, and of the secret after a key update.
+inline constexpr std::uint32_t    datagrams = 0x4f46'5931;
+inline constexpr std::string_view secrets[] = {"opens first", "answers first", "opens meeting", "answers meeting", "opens then", "answers then"};
+inline constexpr std::string_view key_seals = "key", key_iv = "iv", key_head = "head", key_next = "next";
+
+// Direct ways between two nodes (§5.10): at most so many addresses of the other are tried, each so often, for so long.
+inline constexpr std::size_t  addresses = 8;
+inline constexpr int          checks    = 7;
+inline constexpr milliseconds checking  = std::chrono::seconds{4};
+
+// A path that goes on over another stream (§5.11): what the token of it is made with.
+inline constexpr std::string_view move_word = "openferry move";
 
 // Why a node does not do what it was asked over a path (§5.5, §6, §7.1).
 namespace no {
